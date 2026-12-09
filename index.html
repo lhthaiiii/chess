@@ -68,12 +68,15 @@ button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
 .nbar span{flex:1;font-size:14px;color:var(--mute)}.nbar .btn{min-height:44px;padding:8px 14px}
 .ringb{position:relative;width:52px;height:52px;flex:none;border:0;border-radius:50%;background:var(--me);color:#fff;padding:0;display:grid;place-items:center;box-shadow:0 3px 10px #ef6a1a66}
 .ringb svg{position:absolute;inset:3px;width:46px;height:46px;transform:rotate(-90deg)}.ringb circle{fill:none;stroke-width:4}.ringb .rt{stroke:#ffffff44}.ringb .rp{stroke:#fff;stroke-linecap:round;stroke-dasharray:119.4;stroke-dashoffset:119.4}
-.ringb b{position:relative;font-size:16px;font-weight:700}.nbar #nback:disabled{opacity:.35}.nbar #nauto[aria-pressed=true]{background:var(--wood);color:#f6e7d6;border-color:var(--wood)}
+.ringb b{position:relative;font-size:16px;font-weight:700}.nbar button:disabled{opacity:.35}.nbar #nauto[aria-pressed=true]{background:var(--wood);color:#f6e7d6;border-color:var(--wood)}
 .nctl{display:flex;gap:6px;align-items:center;margin-top:7px;font-size:12px;color:var(--mute)}.nctl span{flex:1}.nctl button{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:600;min-height:28px}
 .dots::after{content:'';animation:dots 1.2s steps(4) infinite}@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 #pts li{animation:pop .35s both}.callout .cx{position:absolute;right:3px;top:1px;border:0;background:none;font-size:20px;line-height:1;padding:4px 6px;color:var(--mute);min-height:28px}
-.banner{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:var(--op);color:#fff;padding:6px 8px 6px 14px;border-radius:10px;box-shadow:0 4px 12px #0005;display:flex;gap:10px;align-items:center;font-size:14px;white-space:nowrap;z-index:6}
-.banner button{background:#fff;color:var(--op);border:0;border-radius:7px;padding:6px 10px;font-weight:700;min-height:32px}
+.banner{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:14px 0 0 26px;width:var(--bs);box-sizing:border-box;background:var(--op);color:#fff;padding:4px 4px 4px 12px;border-radius:999px;font-size:13px;line-height:1.2}
+.banner[hidden]{display:none}
+.banner #btxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.banner button{background:#fff;color:var(--op);border:0;border-radius:999px;padding:4px 12px;font-weight:700;min-height:30px;font-size:13px;white-space:nowrap;flex:none}
+body.imag #board{box-shadow:0 0 0 8px var(--op),0 14px 30px #0005}
 .evline{margin:18px 0 0 26px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .evline small{color:var(--mute);font-weight:400}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0 26px}
@@ -145,6 +148,22 @@ button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
 @media (min-width:901px){.stage{position:sticky;top:12px}}
 @media (max-width:900px){#tutorcard{order:-1}.wrap{grid-template-columns:minmax(0,1fr)}.stage{--bs:min(600px,calc(100vw - 64px));justify-self:center}}
 @media (max-width:420px){.brand span{display:none}}
+.fsb{margin-left:auto;border:0;background:#00000033;color:#f6e7d6;border-radius:10px;width:44px;height:44px;font-size:22px}
+.fsx{display:none}
+#pts{scroll-behavior:smooth}
+@media (max-width:900px){#pts{max-height:42vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px}}
+body.fs{overflow:hidden}
+body.fs .top,body.fs #setup,body.fs .side>.card:not(#tutorcard),body.fs .ctrl,body.fs .evline,body.fs .spd{display:none!important}
+body.fs .fsx{display:inline-flex;align-items:center;justify-content:center;min-width:44px}
+body.fs .wrap{display:flex;flex-direction:column;height:100dvh;max-width:none;padding:max(10px,env(safe-area-inset-top)) 8px 84px;gap:8px}
+body.fs .stage{--bs:min(calc(100vw - 58px),52dvh);flex:none;align-self:center}
+body.fs .side{flex:1;min-height:0;display:flex}
+body.fs #tutorcard{flex:1;min-height:0;display:flex;padding:10px}
+body.fs .tutor{flex:1;min-height:0}
+body.fs .bub{display:flex;flex-direction:column;min-height:0}
+body.fs #pts{align-content:start;flex:1;max-height:none;overflow-y:auto;min-height:0}
+body.fs .nbar{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));margin:0;z-index:30;box-shadow:0 6px 24px #0006}
+@media (min-width:901px){body.fs .wrap{flex-direction:row;padding:16px 16px 90px;align-items:stretch}body.fs .stage{--bs:min(calc(100dvh - 140px),calc(55vw - 60px));align-self:flex-start}body.fs .nbar{left:50%;right:auto;transform:translateX(-50%);width:min(560px,90vw)}}
 @media (max-width:600px){
   body.narr{padding-bottom:84px}
   .nbar{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));margin:0;z-index:30;box-shadow:0 6px 24px #0006}
@@ -162,6 +181,7 @@ button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
 <body>
 <header class="top">
   <div class="brand"><img id="logo" alt=""><span>Gia sư cờ vua</span></div>
+  <button class="fsb" id="fsb" aria-label="Toàn màn hình" title="Toàn màn hình">⛶</button>
   <nav class="tabs" aria-label="Chế độ">
     <button data-m="lesson" aria-pressed="true">Bài học</button>
     <button data-m="play" aria-pressed="false">Đấu với máy</button>
@@ -172,11 +192,11 @@ button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
     <div class="boardrow">
       <div class="evalbar" id="evalbar" title="Thanh đánh giá: phần trắng càng cao, Trắng càng ưu thế"><div class="evfill" id="evfill"></div></div>
       <div id="board"><div class="sqs" id="sqs"></div><div class="pcs" id="pcs"></div><div class="ghosts" id="ghosts"></div><svg class="ov" id="ov" viewBox="0 0 800 800"></svg>
-        <svg class="cotail" id="cotail"></svg><div class="callout" id="callout" hidden><button class="cx" id="cx" aria-label="Ẩn lời gia sư trên bàn cờ">×</button><div id="cotext"></div></div>
-        <div class="banner" id="banner" hidden><span id="btxt">Đang xem trước, chưa đi thật</span> <button id="back">Quay về</button></div></div>
+        <svg class="cotail" id="cotail"></svg><div class="callout" id="callout" hidden><button class="cx" id="cx" aria-label="Ẩn lời gia sư trên bàn cờ">×</button><div id="cotext"></div></div></div>
     </div>
+    <div class="banner" id="banner" hidden><span id="btxt">Đang xem trước, chưa đi thật</span> <button id="back">↩ Quay về</button></div>
     <div class="evline"><span id="evtxt">Đang khởi động Stockfish…</span><small id="evsub"></small></div>
-    <div class="nbar" id="nbar" hidden><span id="nstep"></span>
+    <div class="nbar" id="nbar" hidden><button class="btn fsx" id="fsx" aria-label="Thoát toàn màn hình">✕</button><span id="nstep"></span>
       <button class="btn" id="nback" aria-label="Quay lại câu trước">◀</button>
       <button class="btn" id="nauto" aria-label="Dừng đếm giờ">Dừng</button>
       <button class="btn" id="nskip">Bỏ qua</button>
@@ -339,7 +359,7 @@ function render(){
     el.className=cls;const row=Math.floor(i/8),col=i%8;
     el.innerHTML=(row===7?`<span class="cf">${sq[0]}</span>`:'')+(col===0?`<span class="cr">${sq[1]}</span>`:'')+(targets.includes(sq)?(m[sq]?'<span class="ring"></span>':'<span class="dot"></span>'):'')}
   $('pcs').innerHTML=Object.keys(m).map(sq=>{const[x,y]=pos(sq);return`<img data-sq="${sq}" src="${img(m[sq].color,m[sq].type)}" style="left:${x*12.5}%;top:${y*12.5}%" alt="">`}).join('');
-  drawArrows();drawGhosts();drawCallout();$('evalbar').classList.toggle('flip',S.orient==='b');$('banner').hidden=!(S.previewing||S.view!==S.game);$('btxt').textContent=S.previewing?'Đang xem trước, chưa đi thật':'Đang tưởng tượng trong đầu, chưa đi thật'}
+  drawArrows();drawGhosts();drawCallout();$('evalbar').classList.toggle('flip',S.orient==='b');{const im=!!(S.previewing||S.view!==S.game);$('banner').hidden=!im;document.body.classList.toggle('imag',im)}$('btxt').textContent=S.previewing?'👁 Xem trước, chưa đi thật':'💭 Tưởng tượng, chưa đi thật';$('banner').title=S.previewing?'Đang xem trước, chưa đi thật':'Đang tưởng tượng trong đầu, chưa đi thật'}
 let coOff=false;
 function drawGhosts(){$('ghosts').innerHTML=S.arrows.filter(a=>a.ghost).map((a,i)=>{const[fx,fy]=pos(a.from),[tx,ty]=pos(a.to);return`<img class="ghost" src="${a.ghost}" alt="" style="--fx:${fx*12.5}%;--fy:${fy*12.5}%;--tx:${tx*12.5}%;--ty:${ty*12.5}%;--gc:${COL[a.color]||COL.me};animation-delay:${i*1.8}s">`}).join('')}
 const SQRE=/(^|[^0-9A-Za-zÀ-ỹ])([a-h][1-8])(?![0-9A-Za-zÀ-ỹ])/g;
@@ -521,7 +541,7 @@ async function newGame(){resetAll();S.game=new Chess();S.view=S.game;S.startFen=
 /* ---------- Gia sư nghĩ thành tiếng: từng bước, có độ trễ ---------- */
 S.ngen=0;S.paused=false;S.skip=false;S.speed=1;S.narr=null;S.go=false;
 try{S.autoRun=localStorage.getItem('chess-autorun')==='1'}catch(e){S.autoRun=false}
-function nbar(){const on=!!S.narr;$('nbar').hidden=!on;document.body.classList.toggle('narr',on);if(!on)return;
+function nbar(){const fs=document.body.classList.contains('fs'),on=!!S.narr||fs;$('nbar').hidden=!on;document.body.classList.toggle('narr',on);['nback','nauto','nskip','nnext'].forEach(id=>$(id).disabled=!S.narr);if(!S.narr){if(on){$('nstep').textContent='Đến lượt bạn';ring(1,0,true)}return}
   $('nstep').textContent=`Câu ${S.narr.i+1}/${S.narr.n}`;$('nauto').textContent=S.paused?'Chạy tiếp':'Dừng';$('nauto').setAttribute('aria-pressed',S.paused);$('nback').disabled=!S.narr.canBack}
 function ring(f,sec,done){$('rp').style.strokeDashoffset=119.4*(1-f);$('rsec').textContent=done?'✓':S.paused?'❚❚':sec>0?sec:'▸'}
 $('nnext').onclick=()=>{S.go=true};$('nskip').onclick=()=>{S.skip=true};$('nback').onclick=()=>{if(S.narr&&S.narr.canBack)S.back=true};
@@ -541,7 +561,7 @@ async function narrate(steps,acts=[],head=''){const g=++S.ngen;S.skip=false;S.pa
     if(st.arrows){S.arrows=st.arrows.slice();k=0}
     if(st.add)S.arrows.push(st.add);
     let badge='';if(st.mv){const col=st.col||'me';let a=S.arrows.find(a=>a.from===st.mv.from&&a.to===st.mv.to);if(!a){a={from:st.mv.from,to:st.mv.to,color:col};S.arrows.push(a)}a.color=col;a.n=++k;a.ghost=img(st.mv.color,st.mv.piece);badge=`<span class="nb" style="background:${COL[col]}">${k}</span>`}
-    if(st.h){const li=document.createElement('li');li.className=(st.c||'')+(st.mv?' mv':'');if(st.mv)li.dataset.n=k;li.innerHTML=badge+st.h;$('pts').appendChild(li);linkify(li);li.scrollIntoView({block:'nearest'})}
+    if(st.h){const li=document.createElement('li');li.className=(st.c||'')+(st.mv?' mv':'');if(st.mv)li.dataset.n=k;li.innerHTML=badge+st.h;$('pts').appendChild(li);linkify(li);requestAnimationFrame(()=>{const P=$('pts');P.scrollTo({top:P.scrollHeight,behavior:'smooth'})})}
     if(st.h){S.callout={h:badge+(st.s||st.h||''),sq:st.sq||(st.mv&&st.mv.to),c:st.mv?COL[st.col||'me']:st.cc};coOff=false}render();
     if(!st.h){await nwait(250,g);continue}
     S.narr.canBack=false;for(let t=i-1;t>=minI;t--)if(steps[t].h){S.narr.canBack=true;break}
@@ -706,6 +726,10 @@ async function preview(ns,br){const T=S.tree,g=++S.pgen;if(innerWidth<=900||$('b
 S.pgen=0;
 function stopPreview(silent){S.pgen++;if(!S.previewing)return;S.previewing=false;S.callout=S.treeCo||S.sayCo;S.view=S.game;const h=S.game.history({verbose:true});S.last=h[h.length-1]||null;S.arrows=[];render();if(!silent&&S.tree&&S.tree.fen===S.game.fen()){treeOverview();return}
   if(!silent&&S.mode==='play'&&S.coach&&S.coach.fen===S.game.fen()&&S.auto&&S.sugg&&S.sugg.arrow){S.arrows=[S.sugg.arrow];render()}}
+function setFs(on){document.body.classList.toggle('fs',on);nbar();try{if(on&&document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
+  setTimeout(()=>{drawCallout();const P=$('pts');P.scrollTop=P.scrollHeight},350)}
+$('fsb').onclick=()=>setFs(true);$('fsx').onclick=()=>setFs(false);
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('fs'))setFs(false)});
 $('back').onclick=()=>{if(S.view!==S.game&&!S.previewing){S.skip=true;return}stopPreview()};
 $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;S.speed=+b.dataset.s;$('spd').querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b))};
 $('treebtn').onclick=buildTree;
