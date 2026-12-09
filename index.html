@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#3a2517">
+<title>Gia sư cờ vua</title>
+<meta name="claude:search" content="Ứng dụng học cờ vua cho người mới, giải thích bằng lời gia sư tiếng Việt thay vì ký hiệu biên bản. Có bàn cờ gỗ với mũi tên, ô tô sáng, thanh đánh giá thế cờ và cây suy nghĩ cho thấy kỳ thủ tính trước nhiều nước. Gồm bài học chiến thuật (chĩa, ghim, xiên, chiếu hết) và chế độ đấu với máy Stockfish theo độ khó.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: kiên nhẫn, ấm áp, như gia sư ngồi cạnh bàn cờ thật
+IDEA: cuốn sổ tay của huấn luyện viên đặt cạnh bàn cờ thi đấu bằng gỗ
+PICTURE: bàn cờ gỗ với mũi tên vẽ tay + cây suy nghĩ phân nhánh như nét bút chì của thầy
+COLOUR/TYPE: gỗ óc chó và gỗ thích, nền trắng; mực cam (kế hoạch của mình) đối với mực xanh lam (đối thủ); Be Vietnam Pro
+LAYOUT: bàn cờ bên trái, sổ tay bên phải; dưới 900px xếp chồng: bàn cờ, gia sư, cây suy nghĩ */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#16110e);--panel:light-dark(#ffffff,#211a16);--soft:light-dark(#f4efe8,#2a211c);--ink:light-dark(#22170f,#f2e9e1);--mute:light-dark(#6e5d4f,#b9a99a);--line:light-dark(#e7ddd2,#3b2f27);--wood:#3a2517;--lt:#f0d9b5;--dk:#b58863;--me:#ef6a1a;--op:#2563eb;--bad:#d42f2b;--good:#178f4c;--mes:light-dark(#fff1e8,#3a2414);--ops:light-dark(#ebf1ff,#16233f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+.top{background:var(--wood);color:#f6e7d6;padding:10px max(4vw,14px);display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+.brand img{width:38px;height:38px;background:#f0d9b5;border-radius:50%;padding:3px}
+.tabs{display:flex;gap:6px;background:#00000033;padding:4px;border-radius:12px}
+.tabs button{border:0;background:none;color:#f6e7d6;padding:10px 16px;border-radius:9px;min-height:44px;font-weight:600}
+.tabs button[aria-pressed=true]{background:#f0d9b5;color:var(--wood)}
+.wrap{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);padding:clamp(14px,2.5vw,28px) max(4vw,12px);max-width:1320px;margin:0 auto;align-items:start}
+.stage{--bs:clamp(280px,min(100vw - 72px,100vh - 150px),600px)}
+[hidden]{display:none!important}
+.boardrow{display:flex;gap:10px}
+.evalbar{width:16px;height:var(--bs);border-radius:8px;background:#2b2b2b;position:relative;overflow:hidden;flex:none;box-shadow:inset 0 0 0 1px #0004}
+.evfill{position:absolute;left:0;right:0;bottom:0;height:50%;background:#f7f4ef;transition:height .6s ease}
+.flip .evfill{bottom:auto;top:0}
+#board{width:var(--bs);height:var(--bs);position:relative;border-radius:6px;box-shadow:0 0 0 8px var(--wood),0 14px 30px #0005;touch-action:none;user-select:none;-webkit-user-select:none}
+.sqs{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:4px;overflow:hidden}
+.sq{position:relative;background:var(--lt)}.sq.d{background:var(--dk)}
+.sq .cf,.sq .cr{position:absolute;font-size:clamp(9px,1.6vw,12px);font-weight:700;opacity:.75;pointer-events:none}
+.sq .cf{right:3px;bottom:1px}.sq .cr{left:3px;top:1px}
+.sq.d .cf,.sq.d .cr{color:var(--lt)}.sq:not(.d) .cf,.sq:not(.d) .cr{color:var(--dk)}
+.sq.last::after{content:"";position:absolute;inset:0;background:#f5d63d66}
+.sq.sel::after{content:"";position:absolute;inset:0;background:#3ea26a88}
+.sq.hint::after{content:"";position:absolute;inset:0;background:#ef6a1a77;animation:pulse 1s ease-in-out infinite alternate}
+.sq.check::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,#ff2a1aee 0,#ff2a1a55 45%,transparent 72%)}
+.sq.center::after{content:"";position:absolute;inset:6%;border:3px dashed #ef6a1a;border-radius:6px}
+.sq .dot{position:absolute;left:37%;top:37%;width:26%;height:26%;border-radius:50%;background:#1a3d2a55}
+.sq .ring{position:absolute;inset:4%;border-radius:50%;border:5px solid #1a3d2a55}
+.pcs{position:absolute;inset:0;pointer-events:none}
+.pcs img{position:absolute;width:12.5%;height:12.5%;transition:left .22s ease,top .22s ease;will-change:left,top}
+.ghosts{position:absolute;inset:0;pointer-events:none;z-index:5}
+.ghost{position:absolute;width:12.5%;height:12.5%;left:var(--fx);top:var(--fy);opacity:0;filter:drop-shadow(0 0 7px var(--gc)) drop-shadow(0 0 2px var(--gc));animation:ghost 3.6s ease-in-out infinite}
+@keyframes ghost{0%{left:var(--fx);top:var(--fy);opacity:0}10%{left:var(--fx);top:var(--fy);opacity:.55}50%,82%{left:var(--tx);top:var(--ty);opacity:.55}100%{left:var(--tx);top:var(--ty);opacity:0}}
+.sq.flash::before{content:"";position:absolute;inset:0;z-index:2;box-shadow:inset 0 0 0 5px #1d4ed8;background:#3b82f655;animation:pulse .45s ease-in-out 4 alternate}
+.sqb{border:0;background:light-dark(#fde5d2,#4a2c18);color:inherit;font:inherit;font-weight:700;padding:0 5px;margin:0 1px;border-radius:6px;cursor:pointer;line-height:1.3;text-decoration:underline dotted 1px;text-underline-offset:3px}
+.sqb:hover{background:#3b82f6;color:#fff}
+.nb{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;margin-right:6px;vertical-align:1px}
+.pts li.mv{cursor:pointer}
+.pcs img.drag{transition:none;z-index:5;filter:drop-shadow(0 6px 6px #0006)}
+.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
+.ov .ar{animation:draw .5s ease-out both}
+.ov text{font:700 30px "Be Vietnam Pro",sans-serif}
+.callout{position:absolute;z-index:7;width:min(52%,270px);background:var(--panel);color:var(--ink);border-radius:16px;padding:9px 28px 9px 12px;font-size:13.5px;line-height:1.42;box-shadow:0 8px 22px #0005;border:2.5px solid var(--c,var(--me));pointer-events:auto;transition:left .3s,top .3s}
+.cotail{position:absolute;inset:0;width:100%;height:100%;z-index:8;pointer-events:none;overflow:visible}
+.callout b{font-weight:700}
+.pv{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.pm{font-size:12.5px;padding:2px 8px;border-radius:999px;background:var(--mes);border:1px solid #ef6a1a55;white-space:nowrap}.pm.b{background:var(--ops);border-color:#2563eb55}.pm i{font-style:normal;font-weight:700;margin-right:4px;color:var(--mute)}
+.nbar{display:flex;gap:8px;align-items:center;margin:12px 0 0 26px;padding:8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.nbar span{flex:1;font-size:14px;color:var(--mute)}.nbar .btn{min-height:44px;padding:8px 14px}
+.ringb{position:relative;width:52px;height:52px;flex:none;border:0;border-radius:50%;background:var(--me);color:#fff;padding:0;display:grid;place-items:center;box-shadow:0 3px 10px #ef6a1a66}
+.ringb svg{position:absolute;inset:3px;width:46px;height:46px;transform:rotate(-90deg)}.ringb circle{fill:none;stroke-width:4}.ringb .rt{stroke:#ffffff44}.ringb .rp{stroke:#fff;stroke-linecap:round;stroke-dasharray:119.4;stroke-dashoffset:119.4}
+.ringb b{position:relative;font-size:16px;font-weight:700}.nbar #nback:disabled{opacity:.35}.nbar #nauto[aria-pressed=true]{background:var(--wood);color:#f6e7d6;border-color:var(--wood)}
+.nctl{display:flex;gap:6px;align-items:center;margin-top:7px;font-size:12px;color:var(--mute)}.nctl span{flex:1}.nctl button{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:600;min-height:28px}
+.dots::after{content:'';animation:dots 1.2s steps(4) infinite}@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+#pts li{animation:pop .35s both}.callout .cx{position:absolute;right:3px;top:1px;border:0;background:none;font-size:20px;line-height:1;padding:4px 6px;color:var(--mute);min-height:28px}
+.banner{position:absolute;left:50%;top:6px;transform:translateX(-50%);background:var(--op);color:#fff;padding:6px 8px 6px 14px;border-radius:10px;box-shadow:0 4px 12px #0005;display:flex;gap:10px;align-items:center;font-size:14px;white-space:nowrap;z-index:6}
+.banner button{background:#fff;color:var(--op);border:0;border-radius:7px;padding:6px 10px;font-weight:700;min-height:32px}
+.evline{margin:18px 0 0 26px;font-weight:600;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.evline small{color:var(--mute);font-weight:400}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0 26px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--me);border-color:var(--me);color:#fff}
+.btn.blue{background:var(--op);border-color:var(--op);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.side{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:17px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:8px 13px;min-height:40px;font-size:14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--wood);color:#f6e7d6;border-color:var(--wood)}
+.chip .ok{color:var(--good);font-weight:700}
+.chip[aria-pressed=true] .ok{color:#8fe0b0}
+.tutor{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px}
+.ava{width:52px;height:52px;border-radius:50%;background:var(--lt);padding:5px;box-shadow:0 0 0 3px var(--wood)}
+.bub{background:var(--soft);border-radius:4px 16px 16px 16px;padding:14px 16px}
+.bub .say{margin:0;font-size:16.5px}
+.bub .say b{font-weight:700}
+.pts{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.pts li{padding:8px 11px;border-radius:10px;background:var(--panel);border-left:4px solid var(--me);font-size:15px}
+.pts li.op{border-color:var(--op)}.pts li.bad{border-color:var(--bad)}.pts li.good{border-color:var(--good)}
+.pts li b{font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts:empty{display:none}
+.spd{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mute)}.spd .chip{min-height:32px;padding:4px 11px;font-size:13px}
+.aitext{white-space:pre-wrap;margin-top:10px;font-size:15.5px}
+.aitext:empty{display:none}
+.thead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.thead h2{margin:0}
+.status{color:var(--mute);font-size:14px}
+.tsum{margin:10px 0}
+.cct{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.cct button{font-size:14px}
+.tbox{overflow-x:auto;border-radius:12px;background:var(--soft);padding:6px}
+.tree{display:block}
+.tree .nd{cursor:pointer}
+.tree .nd rect{stroke-width:1.5}
+.tree .me rect{fill:var(--mes);stroke:var(--me)}
+.tree .op rect{fill:var(--ops);stroke:var(--op)}
+.tree .root rect{fill:var(--wood);stroke:var(--wood)}
+.tree .root text{fill:#f6e7d6}
+.tree .nd.on rect{stroke-width:3.5}
+.tree .nd:hover rect{stroke-width:3}
+.tree .lb{font:600 13px "Be Vietnam Pro",sans-serif;fill:var(--ink)}
+.tree .ev{font:700 12px "Be Vietnam Pro",sans-serif}
+.tree .hd{font:600 12px "Be Vietnam Pro",sans-serif;fill:var(--mute)}
+.tree .eg{fill:none;stroke:var(--mute);stroke-width:1.5;opacity:.55}
+.tree .eg.best{stroke:var(--me);stroke-width:3.5;opacity:1}
+.tree .new{animation:pop .45s ease-out both}
+.tree .eg.new{animation:draw .6s ease-out both}
+.tpath{margin:10px 0 0;font-size:15px}
+.legend{margin:10px 0 0;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 14px}.legend i{display:inline-block;width:22px;height:6px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.tpath:empty{display:none}
+.moves{font-size:14.5px;max-height:220px;overflow:auto;display:grid;grid-template-columns:2.2em 1fr 1fr;gap:4px 8px;align-items:center}
+.moves span:nth-child(3n+1){color:var(--mute);text-align:right}
+.moves img{width:20px;height:20px;vertical-align:-5px;margin-right:3px}
+.empty{color:var(--mute);font-size:14.5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.row>span{font-size:14px;color:var(--mute);min-width:5.5em}
+.tog{display:flex;gap:8px;align-items:center;font-size:14.5px;min-height:44px}
+.tog input{width:20px;height:20px;accent-color:var(--me)}
+@keyframes draw{from{stroke-dashoffset:var(--len,900)}to{stroke-dashoffset:0}}
+@keyframes pop{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@keyframes pulse{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ghost{left:var(--tx);top:var(--ty);opacity:.5}}
+@media (min-width:901px){.stage{position:sticky;top:12px}}
+@media (max-width:900px){#tutorcard{order:-1}.wrap{grid-template-columns:minmax(0,1fr)}.stage{--bs:min(600px,calc(100vw - 64px));justify-self:center}}
+@media (max-width:420px){.brand span{display:none}}
+@media (max-width:600px){
+  body.narr{padding-bottom:84px}
+  .nbar{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));margin:0;z-index:30;box-shadow:0 6px 24px #0006}
+  .nbar .btn{padding:8px 11px}
+  .wrap{padding:12px 8px;gap:12px}.stage{--bs:calc(100vw - 58px);justify-self:start;padding-left:2px}
+  .boardrow{gap:12px}.evalbar{width:10px}
+  .top{flex-wrap:nowrap;gap:8px}.brand img{width:32px;height:32px}.tabs button{padding:8px 10px;font-size:14px;min-height:40px}
+  .ctrl .btn{padding:8px 12px}
+  .callout{font-size:12.5px;width:min(64%,240px);padding:7px 24px 7px 9px}
+  .bub{padding:11px 12px}.bub .say{font-size:15.5px}.pts li{font-size:14px}
+  .tutor{grid-template-columns:38px minmax(0,1fr);gap:8px}.ava{width:38px;height:38px}
+  .top{padding:8px 12px}.brand{font-size:17px}.tabs button{padding:8px 12px}.evline,.ctrl{margin-left:0}.card{padding:13px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><img id="logo" alt=""><span>Gia sư cờ vua</span></div>
+  <nav class="tabs" aria-label="Chế độ">
+    <button data-m="lesson" aria-pressed="true">Bài học</button>
+    <button data-m="play" aria-pressed="false">Đấu với máy</button>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="stage">
+    <div class="boardrow">
+      <div class="evalbar" id="evalbar" title="Thanh đánh giá: phần trắng càng cao, Trắng càng ưu thế"><div class="evfill" id="evfill"></div></div>
+      <div id="board"><div class="sqs" id="sqs"></div><div class="pcs" id="pcs"></div><div class="ghosts" id="ghosts"></div><svg class="ov" id="ov" viewBox="0 0 800 800"></svg>
+        <svg class="cotail" id="cotail"></svg><div class="callout" id="callout" hidden><button class="cx" id="cx" aria-label="Ẩn lời gia sư trên bàn cờ">×</button><div id="cotext"></div></div>
+        <div class="banner" id="banner" hidden><span id="btxt">Đang xem trước, chưa đi thật</span> <button id="back">Quay về</button></div></div>
+    </div>
+    <div class="evline"><span id="evtxt">Đang khởi động Stockfish…</span><small id="evsub"></small></div>
+    <div class="nbar" id="nbar" hidden><span id="nstep"></span>
+      <button class="btn" id="nback" aria-label="Quay lại câu trước">◀</button>
+      <button class="btn" id="nauto" aria-label="Dừng đếm giờ">Dừng</button>
+      <button class="btn" id="nskip">Bỏ qua</button>
+      <button class="ringb" id="nnext" aria-label="Sang câu tiếp"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" class="rt"/><circle cx="22" cy="22" r="19" class="rp" id="rp"/></svg><b id="rsec"></b></button></div>
+    <div class="ctrl" id="ctrl"></div>
+  </section>
+  <section class="side">
+    <div class="card" id="setup"></div>
+    <div class="card" id="tutorcard">
+      <div class="tutor"><img class="ava" id="ava" alt="Gia sư">
+        <div class="bub"><p class="say" id="say">Xin chào! Mình là gia sư cờ vua của bạn.</p><ul class="pts" id="pts"></ul><div class="acts" id="acts"></div>
+          <div class="spd" id="spd"><span>Tốc độ gia sư</span><button class="chip" data-s="1.6" aria-pressed="false">Chậm</button><button class="chip" data-s="1" aria-pressed="true">Vừa</button><button class="chip" data-s="0.55" aria-pressed="false">Nhanh</button></div>
+          <div id="aibox" hidden><div class="acts"><button class="btn blue" id="aibtn">Gia sư AI giảng kỹ hơn</button></div><div class="aitext" id="aitext"></div></div>
+        </div></div>
+    </div>
+    <div class="card">
+      <div class="thead"><h2>Cây suy nghĩ của kỳ thủ</h2><button class="btn pri" id="treebtn">Tính trước giúp mình</button></div>
+      <p class="tsum" id="tsum">Bấm nút để xem kỳ thủ cân nhắc những nước nào, đối thủ có thể đáp ra sao, và mình đáp lại thế nào. Bấm vào một ô trong cây để bàn cờ diễn lại nhánh đó.</p>
+      <div class="cct" id="cct"></div>
+      <div class="tbox"><svg class="tree" id="tree" width="10" height="10"></svg></div>
+      <p class="legend" id="legend" hidden></p>
+      <p class="tpath" id="tpath"></p>
+      <div class="status" id="status"></div>
+    </div>
+    <div class="card"><h2>Các nước đã đi</h2><div class="moves" id="moves"></div></div>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.js"></script>
+<script>window.Chess||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"><\/script>')</script>
+<script>
+/* Hình quân cờ: bộ cburnett (lichess, CC BY-SA 3.0) */
+const PIECE_IMG={"wp": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PHBhdGggZD0iTTIyLjUgOWMtMi4yMSAwLTQgMS43OS00IDQgMCAuODkuMjkgMS43MS43OCAyLjM4QzE3LjMzIDE2LjUgMTYgMTguNTkgMTYgMjFjMCAyLjAzLjk0IDMuODQgMi40MSA1LjAzLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3IDEuNDctMS4xOSAyLjQxLTMgMi40MS01LjAzIDAtMi40MS0xLjMzLTQuNS0zLjI4LTUuNjIuNDktLjY3Ljc4LTEuNDkuNzgtMi4zOCAwLTIuMjEtMS43OS00LTQtNHoiIGZpbGw9IiNmZmYiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==", "wb": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIGZpbGw9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjM5LS45NyAxMC4xMS40MyAxMy41LTIgMy4zOSAyLjQzIDEwLjExIDEuMDMgMTMuNSAyIDAgMCAxLjY1LjU0IDMgMi0uNjguOTctMS42NS45OS0zIC41LTMuMzktLjk3LTEwLjExLjQ2LTEzLjUtMS0zLjM5IDEuNDYtMTAuMTEuMDMtMTMuNSAxLTEuMzU0LjQ5LTIuMzIzLjQ3LTMtLjUgMS4zNTQtMS45NCAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBkPSJNMTcuNSAyNmgxME0xNSAzMGgxNW0tNy41LTE0LjV2NU0yMCAxOGg1IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PC9nPjwvc3ZnPg==", "wn": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIgZmlsbD0iI2ZmZiIvPjxwYXRoIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDB6bTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjV6IiBmaWxsPSIjMDAwIi8+PC9nPjwvc3ZnPg==", "wr": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik05IDM5aDI3di0zSDl2M3ptMy0zdi00aDIxdjRIMTJ6bS0xLTIyVjloNHYyaDVWOWg1djJoNVY5aDR2NSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiLz48cGF0aCBkPSJNMzQgMTRsLTMgM0gxNGwtMy0zIi8+PHBhdGggZD0iTTMxIDE3djEyLjVIMTRWMTciIHN0cm9rZS1saW5lY2FwPSJidXR0IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PHBhdGggZD0iTTMxIDI5LjVsMS41IDIuNWgtMjBsMS41LTIuNSIvPjxwYXRoIGQ9Ik0xMSAxNGgyMyIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjwvZz48L3N2Zz4=", "wq": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0iI2ZmZiIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik04IDEyYTIgMiAwIDEgMS00IDAgMiAyIDAgMSAxIDQgMHptMTYuNS00LjVhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAwek00MSAxMmEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDB6TTE2IDguNWEyIDIgMCAxIDEtNCAwIDIgMiAwIDEgMSA0IDB6TTMzIDlhMiAyIDAgMSAxLTQgMCAyIDIgMCAxIDEgNCAweiIvPjxwYXRoIGQ9Ik05IDI2YzguNS0xLjUgMjEtMS41IDI3IDBsMi0xMi03IDExVjExbC01LjUgMTMuNS0zLTE1LTMgMTUtNS41LTE0VjI1TDcgMTRsMiAxMnoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTkgMjZjMCAyIDEuNSAyIDIuNSA0IDEgMS41IDEgMSAuNSAzLjUtMS41IDEtMS41IDIuNS0xLjUgMi41LTEuNSAxLjUuNSAyLjUuNSAyLjUgNi41IDEgMTYuNSAxIDIzIDAgMCAwIDEuNS0xIDAtMi41IDAgMCAuNS0xLjUtMS0yLjUtLjUtMi41LS41LTIgLjUtMy41IDEtMiAyLjUtMiAyLjUtNC04LjUtMS41LTE4LjUtMS41LTI3IDB6IiBzdHJva2UtbGluZWNhcD0iYnV0dCIvPjxwYXRoIGQ9Ik0xMS41IDMwYzMuNS0xIDE4LjUtMSAyMiAwTTEyIDMzLjVjNi0xIDE1LTEgMjEgMCIgZmlsbD0ibm9uZSIvPjwvZz48L3N2Zz4=", "wk": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMi41IDExLjYzVjZNMjAgOGg1IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PHBhdGggZD0iTTIyLjUgMjVzNC41LTcuNSAzLTEwLjVjMCAwLTEtMi41LTMtMi41cy0zIDIuNS0zIDIuNWMtMS41IDMgMyAxMC41IDMgMTAuNSIgZmlsbD0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMTEuNSAzN2M1LjUgMy41IDE1LjUgMy41IDIxIDB2LTdzOS00LjUgNi0xMC41Yy00LTYuNS0xMy41LTMuNS0xNiA0VjI3di0zLjVjLTMuNS03LjUtMTMtMTAuNS0xNi00LTMgNiA1IDEwIDUgMTBWMzd6IiBmaWxsPSIjZmZmIi8+PHBhdGggZD0iTTExLjUgMzBjNS41LTMgMTUuNS0zIDIxIDBtLTIxIDMuNWM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwIi8+PC9nPjwvc3ZnPg==", "bp": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PHBhdGggZD0iTTIyLjUgOWMtMi4yMSAwLTQgMS43OS00IDQgMCAuODkuMjkgMS43MS43OCAyLjM4QzE3LjMzIDE2LjUgMTYgMTguNTkgMTYgMjFjMCAyLjAzLjk0IDMuODQgMi40MSA1LjAzLTMgMS4wNi03LjQxIDUuNTUtNy40MSAxMy40N2gyM2MwLTcuOTItNC40MS0xMi40MS03LjQxLTEzLjQ3IDEuNDctMS4xOSAyLjQxLTMgMi40MS01LjAzIDAtMi40MS0xLjMzLTQuNS0zLjI4LTUuNjIuNDktLjY3Ljc4LTEuNDkuNzgtMi4zOCAwLTIuMjEtMS43OS00LTQtNHoiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==", "bb": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIGZpbGw9IiMwMDAiIHN0cm9rZS1saW5lY2FwPSJidXR0Ij48cGF0aCBkPSJNOSAzNmMzLjM5LS45NyAxMC4xMS40MyAxMy41LTIgMy4zOSAyLjQzIDEwLjExIDEuMDMgMTMuNSAyIDAgMCAxLjY1LjU0IDMgMi0uNjguOTctMS42NS45OS0zIC41LTMuMzktLjk3LTEwLjExLjQ2LTEzLjUtMS0zLjM5IDEuNDYtMTAuMTEuMDMtMTMuNSAxLTEuMzU0LjQ5LTIuMzIzLjQ3LTMtLjUgMS4zNTQtMS45NCAzLTIgMy0yeiIvPjxwYXRoIGQ9Ik0xNSAzMmMyLjUgMi41IDEyLjUgMi41IDE1IDAgLjUtMS41IDAtMiAwLTIgMC0yLjUtMi41LTQtMi41LTQgNS41LTEuNSA2LTExLjUtNS0xNS41LTExIDQtMTAuNSAxNC01IDE1LjUgMCAwLTIuNSAxLjUtMi41IDQgMCAwLS41LjUgMCAyeiIvPjxwYXRoIGQ9Ik0yNSA4YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAxIDEgNSAweiIvPjwvZz48cGF0aCBkPSJNMTcuNSAyNmgxME0xNSAzMGgxNW0tNy41LTE0LjV2NU0yMCAxOGg1IiBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48L2c+PC9zdmc+", "bn": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMiAxMGMxMC41IDEgMTYuNSA4IDE2IDI5SDE1YzAtOSAxMC02LjUgOC0yMSIgZmlsbD0iIzAwMCIvPjxwYXRoIGQ9Ik0yNCAxOGMuMzggMi45MS01LjU1IDcuMzctOCA5LTMgMi0yLjgyIDQuMzQtNSA0LTEuMDQyLS45NCAxLjQxLTMuMDQgMC0zLTEgMCAuMTkgMS4yMy0xIDItMSAwLTQuMDAzIDEtNC00IDAtMiA2LTEyIDYtMTJzMS44OS0xLjkgMi0zLjVjLS43My0uOTk0LS41LTItLjUtMyAxLTEgMyAyLjUgMyAyLjVoMnMuNzgtMS45OTIgMi41LTNjMSAwIDEgMyAxIDMiIGZpbGw9IiMwMDAiLz48cGF0aCBkPSJNOS41IDI1LjVhLjUuNSAwIDEgMS0xIDAgLjUuNSAwIDEgMSAxIDB6bTUuNDMzLTkuNzVhLjUgMS41IDMwIDEgMS0uODY2LS41LjUgMS41IDMwIDEgMSAuODY2LjV6IiBmaWxsPSIjZWNlY2VjIiBzdHJva2U9IiNlY2VjZWMiLz48cGF0aCBkPSJNMjQuNTUgMTAuNGwtLjQ1IDEuNDUuNS4xNWMzLjE1IDEgNS42NSAyLjQ5IDcuOSA2Ljc1UzM1Ljc1IDI5LjA2IDM1LjI1IDM5bC0uMDUuNWgyLjI1bC4wNS0uNWMuNS0xMC4wNi0uODgtMTYuODUtMy4yNS0yMS4zNC0yLjM3LTQuNDktNS43OS02LjY0LTkuMTktNy4xNmwtLjUxLS4xeiIgZmlsbD0iI2VjZWNlYyIgc3Ryb2tlPSJub25lIi8+PC9nPjwvc3ZnPg==", "br": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik05IDM5aDI3di0zSDl2M3ptMy41LTdsMS41LTIuNWgxN2wxLjUgMi41aC0yMHptLS41IDR2LTRoMjF2NEgxMnoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTE0IDI5LjV2LTEzaDE3djEzSDE0eiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMTQgMTYuNUwxMSAxNGgyM2wtMyAyLjVIMTR6TTExIDE0VjloNHYyaDVWOWg1djJoNVY5aDR2NUgxMXoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTEyIDM1LjVoMjFtLTIwLTRoMTltLTE4LTJoMTdtLTE3LTEzaDE3TTExIDE0aDIzIiBmaWxsPSJub25lIiBzdHJva2U9IiNlY2VjZWMiIHN0cm9rZS13aWR0aD0iMSIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjwvZz48L3N2Zz4=", "bq": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxnIHN0cm9rZT0ibm9uZSI+PGNpcmNsZSBjeD0iNiIgY3k9IjEyIiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMTQiIGN5PSI5IiByPSIyLjc1Ii8+PGNpcmNsZSBjeD0iMjIuNSIgY3k9IjgiIHI9IjIuNzUiLz48Y2lyY2xlIGN4PSIzMSIgY3k9IjkiIHI9IjIuNzUiLz48Y2lyY2xlIGN4PSIzOSIgY3k9IjEyIiByPSIyLjc1Ii8+PC9nPjxwYXRoIGQ9Ik05IDI2YzguNS0xLjUgMjEtMS41IDI3IDBsMi41LTEyLjVMMzEgMjVsLS4zLTE0LjEtNS4yIDEzLjYtMy0xNC41LTMgMTQuNS01LjItMTMuNkwxNCAyNSA2LjUgMTMuNSA5IDI2eiIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiLz48cGF0aCBkPSJNOSAyNmMwIDIgMS41IDIgMi41IDQgMSAxLjUgMSAxIC41IDMuNS0xLjUgMS0xLjUgMi41LTEuNSAyLjUtMS41IDEuNS41IDIuNS41IDIuNSA2LjUgMSAxNi41IDEgMjMgMCAwIDAgMS41LTEgMC0yLjUgMCAwIC41LTEuNS0xLTIuNS0uNS0yLjUtLjUtMiAuNS0zLjUgMS0yIDIuNS0yIDIuNS00LTguNS0xLjUtMTguNS0xLjUtMjcgMHoiIHN0cm9rZS1saW5lY2FwPSJidXR0Ii8+PHBhdGggZD0iTTExIDM4LjVhMzUgMzUgMSAwIDAgMjMgMCIgZmlsbD0ibm9uZSIgc3Ryb2tlLWxpbmVjYXA9ImJ1dHQiLz48cGF0aCBkPSJNMTEgMjlhMzUgMzUgMSAwIDEgMjMgMG0tMjEuNSAyLjVoMjBtLTIxIDNhMzUgMzUgMSAwIDAgMjIgMG0tMjMgM2EzNSAzNSAxIDAgMCAyNCAwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlY2VjZWMiLz48L2c+PC9zdmc+", "bk": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0NSIgaGVpZ2h0PSI0NSI+PGcgZmlsbD0ibm9uZSIgZmlsbC1ydWxlPSJldmVub2RkIiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPjxwYXRoIGQ9Ik0yMi41IDExLjYzVjYiIHN0cm9rZS1saW5lam9pbj0ibWl0ZXIiLz48cGF0aCBkPSJNMjIuNSAyNXM0LjUtNy41IDMtMTAuNWMwIDAtMS0yLjUtMy0yLjVzLTMgMi41LTMgMi41Yy0xLjUgMyAzIDEwLjUgMyAxMC41IiBmaWxsPSIjMDAwIiBzdHJva2UtbGluZWNhcD0iYnV0dCIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciIvPjxwYXRoIGQ9Ik0xMS41IDM3YzUuNSAzLjUgMTUuNSAzLjUgMjEgMHYtN3M5LTQuNSA2LTEwLjVjLTQtNi41LTEzLjUtMy41LTE2IDRWMjd2LTMuNWMtMy41LTcuNS0xMy0xMC41LTE2LTQtMyA2IDUgMTAgNSAxMFYzN3oiIGZpbGw9IiMwMDAiLz48cGF0aCBkPSJNMjAgOGg1IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIi8+PHBhdGggZD0iTTMyIDI5LjVzOC41LTQgNi4wMy05LjY1QzM0LjE1IDE0IDI1IDE4IDIyLjUgMjQuNWwuMDEgMi4xLS4wMS0yLjFDMjAgMTggOS45MDYgMTQgNi45OTcgMTkuODVjLTIuNDk3IDUuNjUgNC44NTMgOSA0Ljg1MyA5IiBzdHJva2U9IiNlY2VjZWMiLz48cGF0aCBkPSJNMTEuNSAzMGM1LjUtMyAxNS41LTMgMjEgMG0tMjEgMy41YzUuNS0zIDE1LjUtMyAyMSAwbS0yMSAzLjVjNS41LTMgMTUuNS0zIDIxIDAiIHN0cm9rZT0iI2VjZWNlYyIvPjwvZz48L3N2Zz4="};
+</script>
+<script>
+{
+const $=s=>document.getElementById(s);
+const FILES='abcdefgh';
+const NAME={p:'Tốt',n:'Mã',b:'Tượng',r:'Xe',q:'Hậu',k:'Vua'};
+const VAL={p:1,n:3,b:3,r:5,q:9,k:100};
+const SIDE={w:'Trắng',b:'Đen'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const other=c=>c==='w'?'b':'w';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const sqXY=sq=>[FILES.indexOf(sq[0]),+sq[1]-1];
+const xySq=(f,r)=>FILES[f]+(r+1);
+const onB=(f,r)=>f>=0&&f<8&&r>=0&&r<8;
+const img=(c,t)=>PIECE_IMG[c+t];
+$('logo').src=img('w','n');$('ava').src=img('w','n');
+
+/* ---------- Stockfish ---------- */
+class Engine{
+  constructor(){this.q=[];this.cur=null;this.ready=this.boot()}
+  start(file){return new Promise(res=>{let w;try{w=new Worker(file)}catch(e){return res(null)}
+    const t=setTimeout(()=>{w.terminate();res(null)},12000);
+    w.onmessage=e=>{if(String(e.data).startsWith('uciok')){clearTimeout(t);res(w)}};
+    w.onerror=()=>{clearTimeout(t);w.terminate();res(null)};w.postMessage('uci')})}
+  async boot(){const U=['https://cdn.jsdelivr.net/npm/stockfish.js@10.0.2/stockfish.js','https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js'];
+    let url=null;try{url=URL.createObjectURL(new Blob([`try{importScripts(${JSON.stringify(U[0])})}catch(e){importScripts(${JSON.stringify(U[1])})}`],{type:'text/javascript'}))}catch(e){}
+    this.w=url&&await this.start(url);
+    if(!this.w){this.dead=true;return false}
+    this.w.onmessage=e=>this.line(String(e.data));this.w.postMessage('isready');return true}
+  run(job){return new Promise(res=>{job.res=res;this.q.push(job);this.next()})}
+  async next(){if(this.cur||!this.q.length)return;if(!await this.ready){this.q.splice(0).forEach(j=>j.res(null));return}
+    if(this.cur||!this.q.length)return;
+    const j=this.cur=this.q.shift();j.lines=[];j.depth=0;const w=this.w;
+    w.postMessage('setoption name MultiPV value '+(j.multipv||1));
+    w.postMessage('setoption name Skill Level value '+(j.skill??20));
+    w.postMessage('position fen '+j.fen);
+    w.postMessage(j.movetime?'go movetime '+j.movetime:'go depth '+(j.depth||12))}
+  line(m){const j=this.cur;if(!j)return;
+    if(m.startsWith('info')&&m.includes(' pv ')&&!m.includes('bound')){
+      const mp=+(m.match(/ multipv (\d+)/)||[0,1])[1],sc=m.match(/score (cp|mate) (-?\d+)/),d=+(m.match(/ depth (\d+)/)||[0,0])[1];
+      if(!sc)return;const pv=m.split(' pv ')[1].trim().split(' ');
+      const mate=sc[1]==='mate'?+sc[2]:null,cp=mate!==null?(mate>0?1:-1)*(100000-Math.abs(mate)*100):+sc[2];
+      j.lines[mp-1]={uci:pv[0],pv,cp,mate,depth:d};j.depth=d;if(j.onInfo&&mp===1)j.onInfo(d)}
+    else if(m.startsWith('bestmove')){this.cur=null;const best=m.split(' ')[1];
+      if(j.cancel)j.res(null);else{if(!j.lines.length&&best&&best!=='(none)')j.lines=[{uci:best,pv:[best],cp:0,mate:null,depth:0}];j.lines=j.lines.filter(Boolean);j.res({lines:j.lines,best,depth:j.depth})}
+      this.next()}}
+  cancelAll(){this.q.splice(0).forEach(j=>j.res(null));if(this.cur&&!this.cur.cancel){this.cur.cancel=true;this.w&&this.w.postMessage('stop')}}
+}
+const eng=new Engine();
+
+/* ---------- Board helpers ---------- */
+function bmap(ch){const m={};ch.board().forEach((row,i)=>row.forEach((p,j)=>{if(p)m[FILES[j]+(8-i)]=p}));return m}
+const DIRS={b:[[1,1],[1,-1],[-1,1],[-1,-1]],r:[[1,0],[-1,0],[0,1],[0,-1]]};DIRS.q=DIRS.b.concat(DIRS.r);
+const KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+function attacks(m,sq){const p=m[sq];if(!p)return[];const[f,r]=sqXY(sq),out=[];
+  if(p.type==='p'){const d=p.color==='w'?1:-1;for(const df of[-1,1])if(onB(f+df,r+d))out.push(xySq(f+df,r+d))}
+  else if(p.type==='n'||p.type==='k'){for(const[a,b]of(p.type==='n'?KN:DIRS.q))if(onB(f+a,r+b))out.push(xySq(f+a,r+b))}
+  else for(const[a,b]of DIRS[p.type]){let x=f+a,y=r+b;while(onB(x,y)){const s=xySq(x,y);out.push(s);if(m[s])break;x+=a;y+=b}}
+  return out}
+const attackers=(m,sq,c)=>Object.keys(m).filter(s=>s!==sq&&m[s].color===c&&attacks(m,s).includes(sq));
+function play(fen,uci){const c=new Chess(fen);const mv=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||'q'});return mv?{mv,c}:null}
+const uciOf=mv=>mv.from+mv.to+(mv.promotion||'');
+const castle=mv=>/[kq]/.test(mv.flags);
+
+/* ---------- Lời gia sư (soạn theo luật, suy ra từ engine) ---------- */
+function describe(mv){
+  if(castle(mv))return `${SIDE[mv.color]} nhập thành ${mv.flags.includes('k')?'cánh Vua':'cánh Hậu'}`;
+  const v=mv.piece==='n'?'nhảy':mv.piece==='p'?'tiến':mv.piece==='k'?'bước':'đi';
+  let s=mv.captured?`${NAME[mv.piece]} ở ${mv.from} ăn ${NAME[mv.captured]} tại ${mv.to}`:`${NAME[mv.piece]} ${v} từ ${mv.from} tới ${mv.to}`;
+  if(mv.promotion)s+=` rồi phong cấp thành ${NAME[mv.promotion]}`;return s}
+function short(mv){if(castle(mv))return 'Nhập thành';
+  let s=`${NAME[mv.piece]} ${mv.captured?'ăn':'→'} ${mv.to}`;if(mv.san.includes('#'))s+=' hết!';else if(mv.san.includes('+'))s+=' chiếu';return s}
+function ideas(fen,mv){
+  const B=new Chess(fen),mB=bmap(B),A=new Chess(fen);A.move(mv);const mA=bmap(A);
+  const me=mv.color,op=other(me),p=mv.piece,out=[],warn=[],moveNo=+fen.split(' ')[5]||1;
+  if(castle(mv))out.push('đưa Vua vào góc an toàn sau hàng Tốt, Xe ra gần trung tâm');
+  if(A.in_checkmate())return{out:['chiếu hết, thắng ván!'],warn:[]};if(A.in_check())out.push('chiếu Vua, buộc đối thủ phải lo chống đỡ ngay');
+  if(mv.captured){const c=mv.captured,def=attackers(mA,mv.to,op).length>0;
+    if(!def)out.push(`ăn không ${NAME[c]} vì quân đó không được bảo vệ`);
+    else if(VAL[c]>VAL[p])out.push(`đổi ${NAME[p]} lấy ${NAME[c]} đắt giá hơn, có lời`);
+    else if(VAL[c]===VAL[p])out.push('đổi quân ngang giá');
+    else out.push(`ăn ${NAME[c]} dù ${NAME[p]} có thể bị ăn lại`)}
+  if(mv.promotion)out.push('Tốt đi tới hàng cuối và biến thành Hậu');
+  if(p!=='k'){const tg=attacks(mA,mv.to).filter(s=>mA[s]&&mA[s].color===op);
+    const juicy=tg.filter(s=>mA[s].type==='k'||VAL[mA[s].type]>VAL[p]||!attackers(mA,s,op).length);
+    if(juicy.length>=2)out.push(`<b>đòn chĩa</b>: ${NAME[p]} cùng lúc tấn công ${juicy.map(s=>NAME[mA[s].type]+' ở '+s).join(' và ')}`);
+    else if(juicy.length===1&&mA[juicy[0]].type!=='k')out.push(`dọa ăn ${NAME[mA[juicy[0]].type]} ở ${juicy[0]}`)}
+  if('brq'.includes(p)){const[f,r]=sqXY(mv.to);
+    for(const[a,b]of DIRS[p]){let x=f+a,y=r+b,first=null,second=null;
+      while(onB(x,y)){const s=xySq(x,y);if(mA[s]){if(!first){if(mA[s].color!==op)break;first=s}else{second=s;break}}x+=a;y+=b}
+      if(!first||!second||mA[second].color!==op)continue;const t1=mA[first].type,t2=mA[second].type;
+      if(t2==='k'&&t1!=='k'){out.push(`<b>đòn ghim</b>: ${NAME[t1]} ở ${first} không được chạy, vì sau lưng là Vua`);break}
+      if(t1!=='k'&&'rq'.includes(t2)&&VAL[t2]>VAL[t1]){out.push(`<b>đòn ghim</b>: ${NAME[t1]} ở ${first} mà chạy thì ${NAME[t2]} phía sau sẽ bị ăn`);break}
+      if(t2!=='p'&&'kq'.includes(t1)&&VAL[t1]>VAL[t2]){out.push(`<b>đòn xiên</b>: ${NAME[t1]} phải né, để lộ ${NAME[t2]} phía sau`);break}}}
+  if(moveNo<=12){if('nb'.includes(p)&&mv.from[1]===(me==='w'?'1':'8'))out.push('đưa quân ra trận sớm (phát triển quân)');
+    const C=['d4','e4','d5','e5'];if('pn'.includes(p)&&(C.includes(mv.to)||attacks(mA,mv.to).some(s=>C.includes(s))))out.push('giành quyền kiểm soát trung tâm')}
+  if(!mv.captured&&p!=='k'){const atk=attackers(mB,mv.from,op);
+    if(atk.length&&(!attackers(mB,mv.from,me).length||atk.some(s=>VAL[mB[s].type]<VAL[p]))&&!attackers(mA,mv.to,op).length)out.push(`đưa ${NAME[p]} thoát khỏi chỗ đang bị dọa`)}
+  const defd=attacks(mA,mv.to).filter(s=>mA[s]&&mA[s].color===me&&mA[s].type!=='k'&&attackers(mA,s,op).length&&!attackers(mB,s,me).filter(x=>x!==mv.from).length);
+  if(defd.length)out.push(`bảo vệ ${NAME[mA[defd[0]].type]} ở ${defd[0]}`);
+  if(p!=='k'&&!A.in_checkmate()){const atk=attackers(mA,mv.to,op);
+    if(atk.length&&(!attackers(mA,mv.to,me).length||atk.some(s=>VAL[mA[s].type]<VAL[p]))&&!(mv.captured&&VAL[mv.captured]>=VAL[p]))warn.push(`Cẩn thận: ${NAME[p]} ở ${mv.to} có thể bị ăn`)}
+  return{out:out.slice(0,3),warn}}
+const sentence=(fen,mv)=>{const i=ideas(fen,mv);return cap(describe(mv))+(i.out.length?': '+i.out.join('; '):'')}
+const pawns=cp=>(Math.abs(cp)/100).toFixed(1).replace('.',',');
+function evalWords(cpW){const s=cpW>0?'Trắng':'Đen',a=Math.abs(cpW);
+  if(a>=90000){const n=Math.round((100000-a)/100);return n<=0?`${s} đã chiếu hết`:`${s} có thể chiếu hết sau ${Math.ceil(n)} nước`}
+  if(a<30)return 'Hai bên đang cân bằng';if(a<100)return `${s} nhỉnh hơn một chút`;
+  if(a<250)return `${s} hơn rõ, cỡ ${pawns(a)} Tốt`;return `${s} đang thắng thế lớn, cỡ ${pawns(a)} Tốt`}
+const winp=cp=>50+50*(2/(1+Math.exp(-0.00368208*Math.max(-2000,Math.min(2000,cp))))-1);
+function chipEval(cp){if(Math.abs(cp)>=90000)return cp>0?'thắng':'thua';return(cp>=0?'+':'−')+pawns(cp)}
+
+/* ---------- State & rendering ---------- */
+const S={mode:'lesson',game:new Chess(),view:null,orient:'w',user:'w',sel:null,last:null,arrows:[],marks:{},busy:false,gen:0,tgen:0,lesson:0,step:0,level:1,auto:true,human:true,showThink:true,lock:false,coach:null,prev:null,tree:null,previewing:false,hintLvl:0,evalCp:null};
+S.view=S.game;
+const sqEls={};
+(function buildSquares(){const box=$('sqs');for(let i=0;i<64;i++){const d=document.createElement('div');d.className='sq';box.appendChild(d)}})();
+function sqAt(i){const row=Math.floor(i/8),col=i%8;return S.orient==='w'?FILES[col]+(8-row):FILES[7-col]+(row+1)}
+function pos(sq){const[f,r]=sqXY(sq);return S.orient==='w'?[f,7-r]:[7-f,r]}
+function render(){
+  const ch=S.view,m=bmap(ch),boxes=$('sqs').children;
+  let kingCheck=null;if(ch.in_check()){const t=ch.turn();kingCheck=Object.keys(m).find(s=>m[s].type==='k'&&m[s].color===t)}
+  const targets=S.sel?ch.moves({square:S.sel,verbose:true}).map(x=>x.to):[];
+  for(let i=0;i<64;i++){const sq=sqAt(i),[f,r]=sqXY(sq),el=boxes[i];
+    let cls='sq'+((f+r)%2===0?' d':'');
+    if(S.last&&(S.last.from===sq||S.last.to===sq))cls+=' last';if(S.sel===sq)cls+=' sel';if(kingCheck===sq)cls+=' check';if(S.marks[sq])cls+=' '+S.marks[sq];
+    el.className=cls;const row=Math.floor(i/8),col=i%8;
+    el.innerHTML=(row===7?`<span class="cf">${sq[0]}</span>`:'')+(col===0?`<span class="cr">${sq[1]}</span>`:'')+(targets.includes(sq)?(m[sq]?'<span class="ring"></span>':'<span class="dot"></span>'):'')}
+  $('pcs').innerHTML=Object.keys(m).map(sq=>{const[x,y]=pos(sq);return`<img data-sq="${sq}" src="${img(m[sq].color,m[sq].type)}" style="left:${x*12.5}%;top:${y*12.5}%" alt="">`}).join('');
+  drawArrows();drawGhosts();drawCallout();$('evalbar').classList.toggle('flip',S.orient==='b');$('banner').hidden=!(S.previewing||S.view!==S.game);$('btxt').textContent=S.previewing?'Đang xem trước, chưa đi thật':'Đang tưởng tượng trong đầu, chưa đi thật'}
+let coOff=false;
+function drawGhosts(){$('ghosts').innerHTML=S.arrows.filter(a=>a.ghost).map((a,i)=>{const[fx,fy]=pos(a.from),[tx,ty]=pos(a.to);return`<img class="ghost" src="${a.ghost}" alt="" style="--fx:${fx*12.5}%;--fy:${fy*12.5}%;--tx:${tx*12.5}%;--ty:${ty*12.5}%;--gc:${COL[a.color]||COL.me};animation-delay:${i*1.8}s">`}).join('')}
+const SQRE=/(^|[^0-9A-Za-zÀ-ỹ])([a-h][1-8])(?![0-9A-Za-zÀ-ỹ])/g;
+function linkify(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),list=[];let n;while(n=w.nextNode())if(!n.parentElement.closest('.sqb')&&/[a-h][1-8]/.test(n.data))list.push(n);
+  for(const t of list){const f=document.createDocumentFragment();let last=0;t.data.replace(SQRE,(m,pre,sq,off)=>{const st=off+pre.length;f.append(t.data.slice(last,st));const b=document.createElement('button');b.className='sqb';b.dataset.sq=sq;b.textContent=sq;b.title='Xem ô '+sq+' trên bàn cờ';f.append(b);last=st+2;return m});f.append(t.data.slice(last));t.replaceWith(f)}}
+function flashSq(sq){const boxes=$('sqs').children;for(let i=0;i<64;i++)if(sqAt(i)===sq){const el=boxes[i];el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');clearTimeout(el._ft);el._ft=setTimeout(()=>el.classList.remove('flash'),1900)}
+  const b=$('board').getBoundingClientRect();if(b.bottom<60||b.top>innerHeight-60)$('board').scrollIntoView({block:'center',behavior:'smooth'})}
+document.addEventListener('click',e=>{const b=e.target.closest('.sqb');if(b){e.stopPropagation();flashSq(b.dataset.sq);return}
+  const li=e.target.closest('#pts li.mv');if(li){const a=S.arrows.find(a=>a.n===+li.dataset.n);if(a){a.ghost=a.ghost||'';drawGhosts();flashSq(a.from);setTimeout(()=>flashSq(a.to),500)}}});
+function drawCallout(){const el=$('callout'),tl=$('cotail'),c=S.callout;if(!c||coOff){el.hidden=true;tl.innerHTML='';return}
+  let sq=c.sq,col=c.c;if(!sq){const a=S.arrows.find(a=>a.n===1)||S.arrows[S.arrows.length-1];if(a){sq=a.to;col=col||COL[a.color]}else{const hk=Object.keys(S.marks).find(k=>S.marks[k]==='hint');if(hk){sq=hk;col=col||COL.me}}}
+  col=col||'#3a2517';$('cotext').innerHTML=c.h;linkify($('cotext'));el.style.setProperty('--c',col);el.hidden=false;
+  const bw=$('board').clientWidth,cs=bw/8;el.style.left='0px';el.style.top='0px';const w=el.offsetWidth,h=el.offsetHeight;
+  const imp=new Set(),add=(x,y)=>imp.add(x+','+y),m=bmap(S.view);
+  S.arrows.forEach(a=>{const[x1,y1]=pos(a.from),[x2,y2]=pos(a.to);const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1))*3;for(let i=0;i<=n;i++){const t=n?i/n:0;add(Math.round(x1+(x2-x1)*t),Math.round(y1+(y2-y1)*t))}});
+  Object.keys(S.marks).forEach(k=>add(...pos(k)));if(S.last)[S.last.from,S.last.to].forEach(k=>add(...pos(k)));if(S.sel)add(...pos(S.sel));if(sq)add(...pos(sq));
+  const pcs=Object.keys(m).map(k=>pos(k).join(','));
+  const ov=(X,Y,list)=>{let a=0;for(const k of list){const[x,y]=k.split(',').map(Number);a+=Math.max(0,Math.min(X+w,(x+1)*cs)-Math.max(X,x*cs))*Math.max(0,Math.min(Y+h,(y+1)*cs)-Math.max(Y,y*cs))}return a/(cs*cs)};
+  let ax=0,ay=0;if(sq){const[x,y]=pos(sq);ax=(x+.5)*cs;ay=(y+.5)*cs}
+  let best={c:1e9,X:3,Y:3};const st=cs/4,impL=[...imp];
+  for(let Y=3;Y<=bw-h-3;Y+=st)for(let X=3;X<=bw-w-3;X+=st){let cost=1000*ov(X,Y,impL)+150*ov(X,Y,pcs);
+    if(sq){const dx=Math.max(X-ax,0,ax-(X+w)),dy=Math.max(Y-ay,0,ay-(Y+h)),d=Math.hypot(dx,dy)/cs;cost+=d<.7?(.7-d)*150:d*22}
+    if(cost<best.c)best={c:cost,X,Y}}
+  const X=best.X,Y=best.Y;el.style.left=X+'px';el.style.top=Y+'px';tl.innerHTML='';
+  if(!sq||(ax>X&&ax<X+w&&ay>Y&&ay<Y+h))return;
+  const cl=(v,a,b)=>Math.max(a,Math.min(b,v));let b1,b2,base;const dx=Math.max(X-ax,ax-(X+w)),dy=Math.max(Y-ay,ay-(Y+h));
+  if(dy>=dx){const px=cl(ax,X+22,X+w-22),ey=ay<Y?Y+3:Y+h-3;b1=[px-12,ey];b2=[px+12,ey];base=[px,ey]}
+  else{const py=cl(ay,Y+18,Y+h-18),ex=ax<X?X+3:X+w-3;b1=[ex,py-11];b2=[ex,py+11];base=[ex,py]}
+  const L=Math.hypot(ax-base[0],ay-base[1]),k=Math.max(0,(L-cs*.34)/L),tip=[base[0]+(ax-base[0])*k,base[1]+(ay-base[1])*k];
+  const P=a=>a.map(v=>v.toFixed(1)).join(',');
+  tl.innerHTML=`<polygon points="${P(b1)} ${P(tip)} ${P(b2)}" style="fill:var(--panel)"/><polyline points="${P(b1)} ${P(tip)} ${P(b2)}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round"/>`}
+$('cx').onclick=e=>{e.stopPropagation();coOff=true;drawCallout()};
+new ResizeObserver(()=>drawCallout()).observe($('board'));if(document.fonts)document.fonts.ready.then(()=>drawCallout());
+const BC=['#ef6a1a','#9333ea','#0d9488'],BN=['cam','tím','xanh ngọc'];
+const COL={me:'#ef6a1a',op:'#2563eb',bad:'#d42f2b',good:'#178f4c',b0:BC[0],b1:BC[1],b2:BC[2]};
+function drawArrows(){const ov=$('ov');let h='<defs>'+Object.keys(COL).map(k=>`<marker id="h-${k}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0,0L10,5L0,10z" fill="${COL[k]}"/></marker>`).join('')+'</defs>';
+  S.arrows.forEach((a,i)=>{const[x1,y1]=pos(a.from).map(v=>v*100+50),[x2,y2]=pos(a.to).map(v=>v*100+50);const c=COL[a.color]||COL.me;
+    const dx=Math.abs(x2-x1),dy=Math.abs(y2-y1);let d,len;
+    const sh=(x,y,tx,ty,k)=>{const L=Math.hypot(tx-x,ty-y);return[tx-(tx-x)/L*k,ty-(ty-y)/L*k]};
+    if((dx===100&&dy===200)||(dx===200&&dy===100)){const mx=dx>dy?x2:x1,my=dx>dy?y1:y2;const[ex,ey]=sh(mx,my,x2,y2,26);d=`M${x1},${y1}L${mx},${my}L${ex},${ey}`;len=300}
+    else{const[ex,ey]=sh(x1,y1,x2,y2,26);d=`M${x1},${y1}L${ex},${ey}`;len=Math.hypot(ex-x1,ey-y1)}
+    h+=`<path class="ar" d="${d}" stroke="${c}" stroke-width="${a.thin?11:17}" stroke-linecap="${a.dash?'butt':'round'}" stroke-linejoin="round" fill="none" opacity="${a.thin?.6:.85}" marker-end="url(#h-${a.color||'me'})" style="${a.dash?`stroke-dasharray:26 14;animation:pop .4s ${i*.25}s both`:`--len:${len};stroke-dasharray:${len+60};animation-delay:${i*.25}s`}"/>`;
+    if(a.n)h+=`<g style="animation:pop .3s ${i*.25+.3}s both"><circle cx="${x1}" cy="${y1}" r="21" fill="${c}" stroke="#fff" stroke-width="3"/><text x="${x1}" y="${y1+10}" text-anchor="middle" fill="#fff">${a.n}</text></g>`});
+  ov.innerHTML=h}
+function animate(mv){return new Promise(res=>{const pcs=$('pcs');const go=(f,t)=>{const el=pcs.querySelector(`img[data-sq="${f}"]`);if(!el)return;const[x,y]=pos(t);el.style.left=x*12.5+'%';el.style.top=y*12.5+'%';el.style.zIndex=3};
+  const cap=pcs.querySelector(`img[data-sq="${mv.to}"]`);if(cap)cap.style.opacity=0;go(mv.from,mv.to);
+  if(mv.flags.includes('k'))go('h'+mv.from[1],'f'+mv.from[1]);if(mv.flags.includes('q'))go('a'+mv.from[1],'d'+mv.from[1]);setTimeout(res,240)})}
+function setEval(cpW){S.evalCp=cpW;const p=winp(cpW);$('evfill').style.height=p+'%';$('evtxt').textContent=evalWords(cpW);
+  $('evsub').textContent=Math.abs(cpW)<90000?`(điểm máy chấm: ${cpW>=0?'+':'−'}${pawns(cpW)})`:''}
+const toWhite=(cp,side)=>side==='w'?cp:-cp;
+function bcText(html,pts){const tmp=document.createElement('div');tmp.innerHTML=html;let t=tmp.textContent;if(t.length>95)t=t.slice(0,t.lastIndexOf(' ',90))+'…';
+  const key=pts.find(p=>p.mv)||pts.find(p=>/Nhiệm vụ|Gợi ý của kỳ thủ|Máy đang dọa|Nếu vậy|Máy sẽ đáp|Nước tốt hơn/.test(p.h));let k='';if(key){tmp.innerHTML=key.h;k=tmp.textContent.replace(/\s*\((mũi tên[^)]*)\)/,'');if(k.length>120)k=k.slice(0,k.lastIndexOf(' ',115))+'…'}
+  const badge=key&&key.n?`<span class="nb" style="background:${COL[key.col]}">${key.n}</span>`:'';return esc(t)+(k?'<br>'+badge+'<b>'+esc(k.split(':')[0])+':</b>'+esc(k.slice(k.indexOf(':')+1)):'')}
+function say(html,pts=[],acts=[]){S.ngen++;S.narr=null;nbar();S.lastSay={html,pts,acts};let k=0;
+  for(const p of pts){if(!p.mv)continue;p.n=++k;p.col=p.c==='bad'?'bad':p.c==='good'?'good':p.c==='op'?'op':'me';let a=S.arrows.find(a=>a.from===p.mv.from&&a.to===p.mv.to);if(!a){a={from:p.mv.from,to:p.mv.to,color:p.col};S.arrows.push(a)}a.n=p.n;a.ghost=img(p.mv.color,p.mv.piece)}
+  if(k){drawArrows();drawGhosts()}
+  S.callout=S.sayCo={h:bcText(html,pts)};coOff=false;$('say').innerHTML=html;$('pts').innerHTML=pts.map(p=>`<li class="${p.c||''}${p.mv?' mv':''}"${p.mv?` data-n="${p.n}" title="Bấm để xem lại nước này trên bàn cờ"`:''}>${p.mv?`<span class="nb" style="background:${COL[p.col]}">${p.n}</span>`:''}${p.h}</li>`).join('');linkify($('say'));linkify($('pts'));
+  const box=$('acts');box.innerHTML='';acts.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.k||'');b.textContent=a.t;b.onclick=a.f;box.appendChild(b)});$('aitext').textContent='';drawCallout()}
+function status(t){$('status').textContent=t}
+function renderMoves(){const h=S.game.history({verbose:true}),box=$('moves');if(!h.length){box.innerHTML='<span></span><span class="empty">Chưa có nước nào.</span><span></span>';return}
+  let s='';const first=h[0].color==='b';const list=first?[null,...h]:h;const fen0=S.startFen.split(' ');let no=+fen0[5]||1;
+  for(let i=0;i<list.length;i+=2){s+=`<span>${no++}.</span>`+[list[i],list[i+1]].map(mv=>mv?`<span><img src="${img(mv.color,mv.piece)}" alt="">${esc(short(mv))}</span>`:'<span></span>').join('')}
+  box.innerHTML=s;box.scrollTop=box.scrollHeight}
+async function refreshEval(){const fen=S.view.fen(),g=S.gen;const ch=new Chess(fen);if(ch.game_over()){if(ch.in_checkmate())setEval(ch.turn()==='w'?-100000:100000);else setEval(0);return}
+  const r=await eng.run({fen,depth:11});if(!r||g!==S.gen||!r.lines[0])return;setEval(toWhite(r.lines[0].cp,ch.turn()))}
+
+/* ---------- Input: bấm hoặc kéo ---------- */
+let drag=null;
+function sqFromPoint(e){const b=$('board').getBoundingClientRect();const c=Math.floor((e.clientX-b.left)/b.width*8),r=Math.floor((e.clientY-b.top)/b.height*8);if(c<0||c>7||r<0||r>7)return null;return sqAt(r*8+c)}
+function canMove(){if(S.previewing||S.busy||S.lock||S.view!==S.game||S.game.game_over())return false;return S.game.turn()===S.user}
+$('board').addEventListener('pointerdown',e=>{const sq=sqFromPoint(e);if(!sq||!canMove())return;const p=S.game.get(sq);
+  if(S.sel&&S.sel!==sq&&tryMove(S.sel,sq))return;
+  if(p&&p.color===S.user){S.sel=sq;render();const el=$('pcs').querySelector(`img[data-sq="${sq}"]`);if(el){el.classList.add('drag');drag={sq,el};$('board').setPointerCapture(e.pointerId);moveDrag(e)}}
+  else{S.sel=null;render()}});
+function moveDrag(e){if(!drag)return;const b=$('board').getBoundingClientRect();drag.el.style.left=((e.clientX-b.left)/b.width*100-6.25)+'%';drag.el.style.top=((e.clientY-b.top)/b.height*100-6.25)+'%'}
+$('board').addEventListener('pointermove',moveDrag);
+$('board').addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;const sq=sqFromPoint(e);
+  if(sq&&sq!==d.sq&&tryMove(d.sq,sq,true))return;render()});
+function tryMove(from,to,dragged){const p=S.game.get(from);
+  if(p&&p.type==='k'){const t=S.game.get(to);if(t&&t.type==='r'&&t.color===p.color)to=(to[0]==='h'?'g':'c')+to[1]}
+  const legal=S.game.moves({square:from,verbose:true}).find(m=>m.to===to);if(!legal)return false;
+  S.ngen++;S.narr=null;nbar();const fenBefore=S.game.fen();const mv=S.game.move({from,to,promotion:'q'});S.sel=null;S.last=mv;S.arrows=[];S.marks={};
+  render();renderMoves();(S.mode==='play'?onPlayMove:onLessonMove)(mv,fenBefore);return true}
+
+/* ---------- Bài học ---------- */
+const LESSONS=[
+{t:'Khai cuộc: 4 nguyên tắc vàng',fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',user:'w',marks:{d4:'center',e4:'center',d5:'center',e5:'center'},
+ intro:'Trong khoảng 10 nước đầu, kỳ thủ hàng đầu luôn làm 3 việc: <b>chiếm trung tâm</b> (4 ô giữa có viền cam), <b>đưa Mã và Tượng ra trận</b>, rồi <b>nhập thành</b> để giữ Vua an toàn. Mình sẽ đi cùng bạn từng bước.',
+ steps:[
+ {ask:'Bước 1, chiếm trung tâm: đẩy Tốt đứng trước Vua (ở ô e2) lên 2 ô, tới ô e4.',at:'e2',ok:['e2e4'],alt:{d2d4:'Tiến Tốt lên d4 cũng là nước của các kiện tướng! Nhưng bài này mình đi theo đường Tốt e4, bạn thử lại nhé.'},good:'Chuẩn! Tốt e4 chiếm một ô trung tâm và mở đường cho Hậu với Tượng ra trận.',reply:'e7e5'},
+ {ask:'Đen cũng chiếm trung tâm bằng Tốt e5. Bước 2, ra quân: cho Mã ở g1 nhảy ra f3. Nước này vừa phát triển quân vừa dọa ăn Tốt e5.',at:'g1',ok:['g1f3'],alt:{b1c3:'Mã c3 cũng phát triển tốt, nhưng Mã f3 còn dọa Tốt e5 nên có lợi hơn. Thử lại nhé.'},good:'Hay! Mã f3 dọa Tốt e5, buộc Đen phải lo phòng thủ.',reply:'b8c6'},
+ {ask:'Đen dùng Mã c6 bảo vệ Tốt e5. Bước 3: đưa Tượng ở f1 ra ô c4. Từ đó Tượng nhắm thẳng vào ô f7, điểm yếu nhất của Đen vì chỉ có Vua che chở.',at:'f1',ok:['f1c4'],alt:{f1b5:'Tượng b5 là khai cuộc Tây Ban Nha nổi tiếng, rất hay! Nhưng bài này mình học Tượng c4, thử lại nhé.'},good:'Tuyệt! Tượng c4 chĩa vào f7, và giữa Vua với Xe h1 giờ đã trống chỗ.',reply:'f8c5'},
+ {ask:'Bước 4, nhập thành: giữa Vua và Xe h1 đã trống. Hãy kéo Vua sang phải 2 ô (tới g1), Xe sẽ tự nhảy qua đứng cạnh Vua.',at:'e1',ok:['e1g1'],good:'Xuất sắc! Vua đã nấp sau hàng Tốt, Xe ra gần trung tâm.',reply:'g8f6'}],
+ sum:'Ghi nhớ 4 nguyên tắc: (1) chiếm trung tâm, (2) ra Mã và Tượng trước Hậu, (3) nhập thành sớm, (4) đừng đi một quân hai lần khi chưa cần.'},
+{t:'Tấn công đôi',fen:'r5k1/6pp/8/8/8/8/5PPP/3Q2K1 w - - 0 1',user:'w',
+ intro:'<b>Tấn công đôi</b> là một nước đi nhắm vào hai mục tiêu cùng lúc, đối thủ chỉ cứu được một. Hậu rất giỏi việc này vì đi được cả đường thẳng lẫn đường chéo. Để ý: Xe Đen ở a8 không có ai bảo vệ, và đường chéo tới Vua Đen đang trống.',
+ steps:[{ask:'Tìm một ô cho Hậu để vừa chiếu Vua, vừa nhắm vào Xe a8.',ok:['d1d5'],good:'Đúng rồi! Hậu ở d5 chiếu Vua theo đường chéo d5, e6, f7, g8, đồng thời nhắm Xe a8 theo đường chéo còn lại. Đen buộc phải cứu Vua trước.',reply:'g8f8'},
+  {ask:'Vua Đen đã chạy. Giờ thu hoạch thôi: ăn Xe a8!',ok:['d5a8'],good:'Bạn vừa ăn không một Xe nhờ tấn công đôi!'}],
+ sum:'Mẹo của kỳ thủ: luôn tìm quân không được bảo vệ của đối thủ, rồi tìm nước nào chạm tới nó cùng lúc với một mục tiêu khác, thường là chiếu Vua.'},
+{t:'Đòn chĩa của Mã',fen:'r3k3/pp3ppp/8/3N4/8/8/PPP2PPP/4K3 w - - 0 1',user:'w',
+ intro:'Mã đi hình chữ L và nhảy qua đầu quân khác, nên không ai chặn được. <b>Đòn chĩa</b> là khi Mã đứng một chỗ mà tấn công cùng lúc hai quân lớn, như hai mũi của cái chĩa.',
+ steps:[{ask:'Tìm ô cho Mã ở d5 để vừa chiếu Vua e8 vừa tấn công Xe a8.',ok:['d5c7'],good:'Chĩa! Mã ở c7 chiếu Vua và dọa Xe a8 cùng lúc. Vua phải chạy, Xe sẽ mất.',reply:'e8d8'},
+  {ask:'Vua đã chạy sang d8. Ăn Xe thôi!',ok:['c7a8'],good:'Lời trọn một Xe!'}],
+ sum:'Mẹo: khi Vua và một quân lớn của đối thủ cùng nằm trong tầm nhảy chữ L từ một ô, hãy tìm cách đưa Mã tới ô đó.'},
+{t:'Đòn ghim',fen:'r5k1/6pp/8/3q4/8/1P6/P5PP/4RBK1 w - - 0 1',user:'w',
+ intro:'<b>Đòn ghim</b>: Tượng, Xe hoặc Hậu tấn công một quân, mà sau lưng quân đó là quân quan trọng hơn, thường là Vua. Quân bị ghim như bị đóng đinh: chạy đi là lộ Vua. Để ý: Hậu Đen ở d5 và Vua g8 nằm trên cùng một đường chéo.',
+ steps:[{ask:'Đưa Tượng tới ô ghim Hậu Đen vào Vua của nó.',ok:['f1c4'],good:'Ghim! Hậu Đen không được rời đường chéo vì sau lưng là Vua. Tượng lại có Tốt b3 bảo vệ.',reply:'d5c4'},
+  {ask:'Đen đành dùng Hậu ăn Tượng. Ăn lại Hậu bằng Tốt b3!',ok:['b3c4'],good:'Bạn đổi Tượng (3 điểm) lấy Hậu (9 điểm)!'}],
+ sum:'Mẹo: khi thấy Vua và một quân lớn của đối thủ đứng chung một đường thẳng hay đường chéo, hãy tìm cách đặt Tượng hoặc Xe lên đường đó.'},
+{t:'Đòn xiên',fen:'4q3/pp6/4k3/8/8/8/5PPP/R5K1 w - - 0 1',user:'w',
+ intro:'<b>Đòn xiên</b> ngược với đòn ghim: quân đứng trước quý hơn (thường là Vua) bị tấn công nên phải né, để lộ quân phía sau. Để ý: Vua Đen ở e6 và Hậu e8 cùng nằm trên cột e.',
+ steps:[{ask:'Đưa Xe lên cột e để chiếu Vua.',ok:['a1e1'],good:'Xiên! Vua phải tránh khỏi cột e, và Hậu ở sau lưng sẽ trơ ra trước Xe.',reply:'e6f7'},
+  {ask:'Vua đã né. Ăn Hậu!',ok:['e1e8'],good:'Xe đổi lấy Hậu! Vua Đen sẽ ăn lại Xe, nhưng bạn vẫn lời 4 điểm.'}],
+ sum:'Mẹo: xiên hay xảy ra khi Vua và Hậu đứng thẳng hàng. Chiếu vào quân đứng trước, rồi ăn quân đứng sau.'},
+{t:'Chiếu hết hàng cuối',fen:'6k1/5ppp/8/8/8/8/2r2PPP/4R1K1 w - - 0 1',user:'w',
+ intro:'Vua nấp sau 3 Tốt thì rất an toàn, <b>cho tới khi hàng cuối bỏ trống</b>. Lúc đó một Xe hoặc Hậu lao xuống hàng cuối là chiếu hết, vì chính 3 Tốt nhà chặn đường thoát của Vua.',
+ steps:[{ask:'Đen đang dọa bằng Xe c2, nhưng bạn có nước kết thúc ván ngay. Tìm đi!',ok:['e1e8'],good:'Chiếu hết! Vua Đen bị chính 3 Tốt của mình nhốt lại.'}],
+ sum:'Mẹo phòng thủ: khi rảnh tay, đẩy một Tốt trước Vua lên một ô (như Tốt h3) để Vua có "cửa thoát", tránh bị chiếu hết kiểu này.'},
+{t:'Chặn bẫy chiếu hết 4 nước',fen:'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',user:'b',arrows:[{from:'h5',to:'f7',color:'bad'},{from:'c4',to:'f7',color:'bad'}],
+ intro:'Đây là cái bẫy người mới hay gặp nhất: Hậu Trắng ở h5 và Tượng c4 cùng nhắm vào ô f7 (mũi tên đỏ). Nếu Đen bất cẩn, Hậu ăn f7 là chiếu hết. Hậu còn đang dọa cả Tốt e5. Lần này <b>bạn cầm quân Đen</b>.',
+ steps:[{ask:'Tìm nước chặn đường Hậu tới f7, và nếu được thì đuổi luôn Hậu đi.',ok:['g7g6'],alt:{d8e7:'Hậu e7 cũng giữ được f7 và e5, nhưng lại chắn đường Tượng f8. Kỳ thủ thích Tốt g6 hơn vì nó còn đuổi Hậu. Thử lại nhé.'},good:'Đúng! Tốt g6 chặn đường Hậu tới f7 và dọa ăn Hậu luôn.',reply:'h5f3'},
+  {ask:'Hậu Trắng lùi về f3 và lại nhắm vào f7 lần nữa. Hãy ra một quân vừa chặn đường Hậu vừa phát triển quân.',ok:['g8f6'],good:'Hoàn hảo! Mã f6 chặn cột f và ra trận. Bẫy đã bị hoá giải.'}],
+ sum:'Mẹo: ô f7 (với Đen) và f2 (với Trắng) là điểm yếu đầu ván. Khi Hậu và Tượng đối thủ cùng nhắm vào đó, hãy chặn hoặc bảo vệ ngay.'}];
+let done={};try{done=JSON.parse(localStorage.getItem('chess-done')||'{}')}catch(e){}
+function saveDone(){try{localStorage.setItem('chess-done',JSON.stringify(done))}catch(e){}}
+function setupLesson(){const box=$('setup');box.innerHTML='<h2>Lộ trình bài học</h2><div class="chips" id="lchips"></div>';
+  $('lchips').innerHTML=LESSONS.map((l,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===S.lesson}">${i+1}. ${esc(l.t)}${done[i]?' <span class="ok">✓</span>':''}</button>`).join('');
+  $('lchips').onclick=e=>{const b=e.target.closest('[data-i]');if(b)startLesson(+b.dataset.i)}}
+function resetAll(){eng.cancelAll();S.gen++;S.tgen++;S.pgen++;S.callout=S.sayCo=null;S.previewing=false;S.busy=false;S.lock=false;S.sel=null;S.arrows=[];S.marks={};S.coach=null;S.hintLvl=0;clearTree()}
+function startLesson(i){resetAll();S.lesson=i;S.step=0;const L=LESSONS[i];S.game=new Chess(L.fen);S.view=S.game;S.startFen=L.fen;S.user=L.user;S.orient=L.user;S.last=null;
+  S.marks=Object.assign({},L.marks||{});S.arrows=(L.arrows||[]).slice();setupLesson();render();renderMoves();refreshEval();
+  lessonCtrl();narrate(splitS(L.intro).map(h=>({h})).concat(askSteps(L.steps[0])),lessonActs(),esc(L.t))}
+const askSteps=st=>splitS(st.ask).map((h,i)=>({h:(i?'':'<b>Nhiệm vụ:</b> ')+h,sq:st.at,cc:st.at?COL.me:undefined}));
+function anchor(sq){if(sq&&S.callout){S.callout.sq=sq;drawCallout()}}
+function lessonActs(){return[{t:'Gợi ý',f:lessonHint},{t:'Làm lại bài',f:()=>startLesson(S.lesson)}]}
+function lessonCtrl(){const c=$('ctrl');c.innerHTML='';[['Bài trước',()=>startLesson((S.lesson+LESSONS.length-1)%LESSONS.length)],['Bài tiếp',()=>startLesson((S.lesson+1)%LESSONS.length)]].forEach(([t,f])=>{const b=document.createElement('button');b.className='btn';b.textContent=t;b.onclick=f;c.appendChild(b)})}
+function lessonHint(){const st=LESSONS[S.lesson].steps[S.step];if(!st)return;const u=st.ok[0];S.hintLvl++;
+  if(S.hintLvl===1){S.marks={[u.slice(0,2)]:'hint'};render();say('Gợi ý 1: quân cần đi là quân đang nhấp nháy. Nó nên tới ô nào?',[{h:'<b>Nhiệm vụ:</b> '+st.ask}],lessonActs())}
+  else{S.marks={[u.slice(0,2)]:'hint'};S.arrows=[{from:u.slice(0,2),to:u.slice(2,4),color:'good'}];render();{const hp=play(S.game.fen(),u);say('Gợi ý 2: đi theo mũi tên xanh, quân mờ đang diễn thử nước đi cho bạn xem.',[...(hp?[{h:'<b>Nước nên đi:</b> '+sentence(S.game.fen(),hp.mv),c:'good',mv:hp.mv}]:[]),{h:'<b>Nhiệm vụ:</b> '+st.ask}],lessonActs())}}}
+async function onLessonMove(mv,fenBefore){const L=LESSONS[S.lesson],st=L.steps[S.step],u=uciOf(mv),g=S.gen;S.marks={};
+  if(st.ok.includes(u)||(st.ok.includes(u.slice(0,4)))){S.lock=true;S.hintLvl=0;S.arrows=[];refreshEval();
+    const steps=[{h:st.good,c:'good',sq:mv.to,cc:COL.good}],why=ideas(fenBefore,mv).out;if(why.length)steps.push({h:'<b>Vì sao hay:</b> '+why.join('; ')+'.',c:'good',sq:mv.to,cc:COL.good});
+    if(st.reply){const rf=S.game.fen(),p=play(rf,st.reply),os=SIDE[other(S.user)];steps.push({h:`Giờ thử đặt mình vào đầu bên ${os}: họ sẽ nghĩ gì?`,sq:p.mv.from,cc:COL.op});
+      const r=await eng.run({fen:rf,depth:10,multipv:2});if(g!==S.gen)return;
+      const ts=thinkSteps(rf,r&&r.lines.length?r.lines:[{uci:st.reply,pv:[st.reply],cp:0}],{who:`Bên ${os}`,me:'mình',them:'đối phương',last:mv,lastFen:fenBefore,force:st.reply,plies:4,cands:2,
+        onFinal:async()=>{await wait(900);S.arrows=[];await animate(p.mv);S.game.move(p.mv);S.last=p.mv;renderMoves();refreshEval()}});
+      ts.forEach(x=>{if(x.mv&&x.col==='good')x.col='op'});steps.push(...ts)}
+    S.step++;const fin=S.step>=L.steps.length;
+    if(fin){done[S.lesson]=1;saveDone();setupLesson();steps.push({h:'<b>Hoàn thành bài!</b>',c:'good'},...splitS(L.sum).map(h=>({h:'<b>Bài học rút ra:</b> '+h})));
+      await narrate(steps,[{t:'Bài tiếp theo',k:'pri',f:()=>startLesson((S.lesson+1)%LESSONS.length)},{t:'Làm lại',f:()=>startLesson(S.lesson)}],'Chuẩn rồi!')}
+    else{const ok=await narrate(steps.concat(askSteps(L.steps[S.step])),lessonActs(),'Chuẩn rồi!');if(g===S.gen)S.lock=false;if(!ok&&g===S.gen&&S.game.history().length&&S.game.turn()!==S.user){}}
+    return}
+  S.lock=true;const retry=[{t:'Thử lại',k:'pri',f:()=>{S.game.undo();const h=S.game.history({verbose:true});S.last=h[h.length-1]||null;S.arrows=(S.step===0&&L.arrows)?L.arrows.slice():[];S.lock=false;render();renderMoves();refreshEval();narrate(askSteps(st),lessonActs(),'Mình thử lại nhé.')}}];
+  if(st.alt&&st.alt[u]){narrate(splitS(st.alt[u]).map(h=>({h,sq:mv.to})),retry,'Gần đúng rồi!');return}
+  thinking('Để mình xem đối thủ sẽ đáp ra sao');
+  const r=await eng.run({fen:S.game.fen(),depth:10});if(!r||g!==S.gen||!r.lines[0])return;const p=play(S.game.fen(),r.lines[0].uci);
+  setEval(toWhite(r.lines[0].cp,S.game.turn()));if(!p)return;await wait(700);if(g!==S.gen)return;
+  narrate([{h:`Bạn vừa đi: ${esc(describe(mv))}.`,sq:mv.to},{h:'Kỳ thủ luôn tự hỏi trước khi đi: sau nước này, đối thủ sẽ đáp gì?'},{h:'<b>Đối thủ sẽ đáp:</b> '+sentence(S.game.fen(),p.mv)+'.',mv:p.mv,col:'bad',c:'bad'},{h:'Vì vậy đây chưa phải nước tốt nhất. Đọc lại nhiệm vụ: '+st.ask}],retry,'Chưa phải nước này.')}
+
+/* ---------- Đấu với máy ---------- */
+const LEVELS=[{n:'Mới học',skill:0,depth:1,elo:'~800',T:150,max:600,bp:.25},{n:'Tập sự',skill:3,depth:3,elo:'~1100',T:90,max:350,bp:.15},{n:'Trung bình',skill:7,depth:6,elo:'~1400',T:55,max:200,bp:.08},{n:'Giỏi',skill:12,depth:10,elo:'~1800',T:30,max:110,bp:.04},{n:'Kiện tướng',skill:20,movetime:1500}];
+let colorPick='w';
+function setupPlay(){const box=$('setup');box.innerHTML=`<h2>Đấu với máy</h2>
+  <div class="row"><span>Độ khó</span><div class="chips" id="lv">${LEVELS.map((l,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===S.level}">${l.n}</button>`).join('')}</div></div>
+  <div class="row"><span>Kiểu máy</span><div class="chips" id="hm">${[[1,'Giống người'],[0,'Như máy (Stockfish)']].map(([v,n])=>`<button class="chip" data-h="${v}" aria-pressed="${!!v===S.human}">${n}</button>`).join('')}</div></div>
+  <p class="status" style="margin:-4px 0 10px">${S.human&&S.level<4?`Giống người chơi khoảng ${LEVELS[S.level].elo} Elo: đi nước tự nhiên, nghĩ lâu chóng khác nhau, thỉnh thoảng hớ quân như người thật.`:S.level===4?'Mức Kiện tướng luôn đánh như máy, mạnh nhất có thể.':'Stockfish được giới hạn sức mạnh, đánh kiểu máy.'}</p>
+  <div class="row"><span>Bạn cầm</span><div class="chips" id="cl">${[['w','Quân Trắng'],['b','Quân Đen']].map(([c,n])=>`<button class="chip" data-c="${c}" aria-pressed="${c===colorPick}">${n}</button>`).join('')}</div></div>
+  <label class="tog"><input type="checkbox" id="think" ${S.showThink?'checked':''}> Hiện dòng suy nghĩ của máy trước mỗi nước nó đi</label>
+  <label class="tog"><input type="checkbox" id="auto" ${S.auto?'checked':''}> Luôn hiện gợi ý cách đối phó sau mỗi nước máy đi</label>
+  <p class="status" style="margin:8px 0 0">Muốn đấu với Maia, máy học theo cách người thật chơi? Có bot miễn phí trên Lichess: <a href="https://lichess.org/@/maia1">Maia 1100</a> · <a href="https://lichess.org/@/maia5">Maia 1500</a> · <a href="https://lichess.org/@/maia9">Maia 1900</a> (bấm "Thách đấu" trên trang của bot).</p>`;
+  $('lv').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;S.level=+b.dataset.i;setupPlay()};
+  $('cl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;colorPick=b.dataset.c;setupPlay();newGame()};
+  $('hm').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;S.human=b.dataset.h==='1';setupPlay()};
+  $('auto').onchange=e=>{S.auto=e.target.checked};$('think').onchange=e=>{S.showThink=e.target.checked}}
+function playCtrl(){const c=$('ctrl');c.innerHTML='';[['Ván mới','pri',newGame],['Gợi ý','',showHint],['Đi lại','',undoMove],['Lật bàn cờ','',()=>{S.orient=other(S.orient);render()}]].forEach(([t,k,f])=>{const b=document.createElement('button');b.className='btn '+k;b.textContent=t;b.onclick=f;c.appendChild(b)})}
+async function newGame(){resetAll();S.game=new Chess();S.view=S.game;S.startFen=S.game.fen();S.user=colorPick;S.orient=colorPick;S.last=null;render();renderMoves();setEval(20);
+  say(`Ván mới! Bạn cầm quân <b>${SIDE[S.user]}</b>, máy chơi ở mức <b>${LEVELS[S.level].n}</b>. ${S.user==='w'?'Bạn đi trước: hãy nhớ chiếm trung tâm nhé.':'Máy đi trước, bạn chờ chút.'}`);
+  if(S.user==='b')await engineTurn();else await coach(null)}
+/* ---------- Gia sư nghĩ thành tiếng: từng bước, có độ trễ ---------- */
+S.ngen=0;S.paused=false;S.skip=false;S.speed=1;S.narr=null;S.go=false;
+try{S.autoRun=localStorage.getItem('chess-autorun')==='1'}catch(e){S.autoRun=false}
+function nbar(){const on=!!S.narr;$('nbar').hidden=!on;document.body.classList.toggle('narr',on);if(!on)return;
+  $('nstep').textContent=`Câu ${S.narr.i+1}/${S.narr.n}`;$('nauto').textContent=S.paused?'Chạy tiếp':'Dừng';$('nauto').setAttribute('aria-pressed',S.paused);$('nback').disabled=!S.narr.canBack}
+function ring(f,sec,done){$('rp').style.strokeDashoffset=119.4*(1-f);$('rsec').textContent=done?'✓':S.paused?'❚❚':sec>0?sec:'▸'}
+$('nnext').onclick=()=>{S.go=true};$('nskip').onclick=()=>{S.skip=true};$('nback').onclick=()=>{if(S.narr&&S.narr.canBack)S.back=true};
+$('nauto').onclick=()=>{S.paused=!S.paused;nbar()};
+document.addEventListener('keydown',e=>{if(!S.narr||/INPUT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){if(S.narr.canBack)S.back=true;return}if(e.key==='ArrowRight'||e.key===' '&&e.target===document.body){e.preventDefault();S.go=true}});
+const plain=h=>{const t=document.createElement('div');t.innerHTML=h;return t.textContent};
+const splitS=h=>h.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ỹ<])/).filter(Boolean);
+function nwait(ms,g,ui){S.go=false;return new Promise(res=>{let t=0;const tick=()=>{if(g!==S.ngen||S.skip||S.go||S.back)return res();if(!S.paused)t+=100;if(ui)ring(ms?Math.min(1,t/ms):0,Math.ceil((ms-t)/1000),!ms);if(ms&&t>=ms)return res();if(!ms&&!ui)return res();setTimeout(tick,100)};tick()})}
+function thinking(t){S.ngen++;S.narr=null;nbar();S.callout={h:`<span class="dots">${t||'Gia sư đang suy nghĩ'}</span>`};coOff=false;drawCallout()}
+async function narrate(steps,acts=[],head=''){const g=++S.ngen;S.skip=false;S.paused=false;S.back=false;S.narr={n:steps.length,i:0};
+  $('say').innerHTML=head||'Mình cùng nghĩ từng bước nhé:';$('pts').innerHTML='';$('acts').innerHTML='';$('aitext').textContent='';linkify($('say'));
+  let k=0,minI=0;const snap=[];
+  const save=()=>({arrows:S.arrows.map(a=>({...a})),view:S.view===S.game?null:S.view.fen(),last:S.last,k,li:$('pts').children.length,co:S.callout});
+  for(let i=0;i<steps.length;i++){if(g!==S.ngen)return false;const st=steps[i];S.narr.i=i;snap[i]=save();
+    if(st.run){await st.run();if(g!==S.ngen)return false;minI=i+1}
+    if('view' in st){S.view=st.view?new Chess(st.view):S.game;if(st.view)S.last=st.lastMv||null;else{const h=S.game.history({verbose:true});S.last=h[h.length-1]||null}}
+    if(st.arrows){S.arrows=st.arrows.slice();k=0}
+    if(st.add)S.arrows.push(st.add);
+    let badge='';if(st.mv){const col=st.col||'me';let a=S.arrows.find(a=>a.from===st.mv.from&&a.to===st.mv.to);if(!a){a={from:st.mv.from,to:st.mv.to,color:col};S.arrows.push(a)}a.color=col;a.n=++k;a.ghost=img(st.mv.color,st.mv.piece);badge=`<span class="nb" style="background:${COL[col]}">${k}</span>`}
+    if(st.h){const li=document.createElement('li');li.className=(st.c||'')+(st.mv?' mv':'');if(st.mv)li.dataset.n=k;li.innerHTML=badge+st.h;$('pts').appendChild(li);linkify(li);li.scrollIntoView({block:'nearest'})}
+    if(st.h){S.callout={h:badge+(st.s||st.h||''),sq:st.sq||(st.mv&&st.mv.to),c:st.mv?COL[st.col||'me']:st.cc};coOff=false}render();
+    if(!st.h){await nwait(250,g);continue}
+    S.narr.canBack=false;for(let t=i-1;t>=minI;t--)if(steps[t].h){S.narr.canBack=true;break}
+    nbar();await nwait(i<steps.length-1?Math.min(12000,Math.max(3000,plain(st.s||st.h).length*75))*S.speed:0,g,true);
+    if(g!==S.ngen)return false;
+    if(S.back){S.back=false;let t=i-1;while(t>=minI&&!steps[t].h)t--;if(t<minI)continue;
+      const sn=snap[t];S.arrows=sn.arrows;S.view=sn.view?new Chess(sn.view):S.game;S.last=sn.last;k=sn.k;S.callout=sn.co;const P=$('pts');while(P.children.length>sn.li)P.lastChild.remove();i=t-1}}
+  if(g!==S.ngen)return false;S.narr=null;nbar();S.sayCo=S.callout;
+  const box=$('acts');acts.forEach(a=>{const b=document.createElement('button');b.className='btn '+(a.k||'');b.textContent=a.t;b.onclick=a.f;box.appendChild(b)});drawCallout();return true}
+$('callout').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.stopPropagation();if(b.dataset.a==='pause'){S.paused=!S.paused;drawCallout()}else if(b.dataset.a==='skip'){S.skip=true}});
+
+/* ---------- Đấu với máy: gia sư dẫn dắt ---------- */
+function pvChips(fen,pv,max){let f=fen;const side=fen.split(' ')[1],out=[];for(const u of pv.slice(0,max)){const q=play(f,u);if(!q)break;out.push({mv:q.mv,f});f=q.c.fen()}return out}
+const chipsHtml=(seq,side,n)=>`<span class="pv">${seq.slice(0,n).map((x,j)=>`<span class="pm ${x.mv.color===side?'a':'b'}"><i>${j+1}</i>${esc(short(x.mv))}</span>`).join('')}</span>`;
+function keyMoments(seq,me,themName){const out=[];seq.forEach((x,j)=>{const m=x.mv,who=m.color===me.side?me.name:themName;
+  if(m.san.includes('#'))out.push(`nước ${j+1}: ${who} chiếu hết`);else if(m.captured)out.push(`nước ${j+1}: ${who} ăn ${NAME[m.captured]} ở ${m.to}`);else if(m.promotion)out.push(`nước ${j+1}: ${who} phong Hậu`);else if(m.san.includes('+')&&out.length<2)out.push(`nước ${j+1}: ${who} chiếu`)});return out.slice(0,3)}
+/* Độc thoại kiểu kỳ thủ: nghĩ thành lời, từng nước một, rồi chốt */
+function act(mv){if(castle(mv))return `nhập thành ${mv.flags.includes('k')?'cánh Vua':'cánh Hậu'}`;
+  let s=mv.captured?`dùng ${NAME[mv.piece]} ở ${mv.from} ăn ${NAME[mv.captured]} tại ${mv.to}`:`đưa ${NAME[mv.piece]} từ ${mv.from} tới ${mv.to}`;if(mv.promotion)s+=' rồi phong Hậu';if(mv.san.includes('#'))s+=', chiếu hết';else if(mv.san.includes('+'))s+=', chiếu';return s}
+function matBal(fen,side){let s=0;new Chess(fen).board().forEach(r=>r.forEach(p=>{if(p&&p.type!=='k')s+=(p.color===side?1:-1)*VAL[p.type]}));return s}
+const matWords=(d,me)=>d===0?'vật chất vẫn cân bằng':d>0?`${me} hơn ${d} điểm quân`:`${me} thiếu ${-d} điểm quân`;
+const pick=(a,j)=>a[j%a.length];
+function plySay(x,j,seq,side,me,them){const m=x.mv,mine=m.color===side,prev=seq[j-1],id=ideas(x.f,m).out[0];
+  let t;if(mine){t=j===0?`Thử xem: nếu ${me} ${act(m)}`:pick([`Lúc đó ${me} sẽ ${act(m)}`,`${cap(me)} tiếp tục ${act(m)}`,`Đến đây ${me} chọn ${act(m)}`],j>>1)}
+  else{const forced=prev&&prev.mv.san.includes('+'),recap=prev&&prev.mv.captured&&m.captured&&m.to===prev.mv.to;
+    t=forced?`Bị chiếu nên ${them} buộc phải ${act(m)}`:recap?`${cap(them)} sẽ ăn lại ngay: ${act(m)}`:pick([`${cap(them)} chắc sẽ đáp bằng cách ${act(m)}`,`Nước hợp lý nhất cho ${them} là ${act(m)}`,`${cap(them)} sẽ ${act(m)}`],j>>1)}
+  return t+(id&&!id.startsWith('chiếu')?` để ${id}`:'')+(j===0?' thì sao?':'.')}
+function thinkSteps(fen,lines,o={}){const side=fen.split(' ')[1],bot=!!o.bot,me=o.me||(bot?'mình':'mình'),them=o.them||'đối thủ',who=o.who||(bot?`Máy (${SIDE[side]})`:'Kỳ thủ');
+  const PL=o.plies||8,NC=o.cands||3;let L=lines.slice(0,NC);
+  if(o.force){const k=L.findIndex(l=>l.uci===o.force);if(k>0)L.unshift(L.splice(k,1)[0]);else if(k<0)L.unshift({uci:o.force,pv:[o.force],cp:L[0]?L[0].cp:0})}
+  const ps=L.map(l=>({l,p:play(fen,l.uci),seq:pvChips(fen,l.pv,PL)})).map((x,i)=>(i&&(x.seq=x.seq.slice(0,Math.min(PL,6))),x)).filter(x=>x.p);if(!ps.length)return[];
+  const st=[],q=s=>`<i>“${s}”</i>`,th=(h,x={})=>st.push({h:q(h),...x});
+  st.push({h:`<b>${who} bắt đầu nghĩ…</b>`,arrows:[],view:null});
+  if(o.last){const id=ideas(o.lastFen,o.last).out;th(`${cap(them)} vừa ${act(o.last)}. Nó muốn gì nhỉ? ${id.length?'Có vẻ là để '+id.join(', ')+'.':'Chưa thấy ý đồ gì rõ.'}`,{sq:o.last.to,cc:COL.op,c:'op'})}
+  if(o.check)th(`Mình đang bị chiếu! Việc đầu tiên là cứu Vua, không còn lựa chọn nào khác.`,{c:'bad'});
+  else if(o.threat)th(`Khoan, ${them} đang dọa: ${act(o.threat)}. Phải tính tới chuyện này.`,{mv:o.threat,col:'bad',c:'bad'});
+  else if(o.last||bot)th(`Có quân nào của ${me} đang bị dọa không? Soát các nước chiếu, ăn quân của ${them}… Ổn, chưa có gì nguy hiểm.`,{c:'good'});
+  st.push({h:'',view:null,arrows:[]});th(ps.length>1?`${cap(me)} có ${ps.length} ý trong đầu: ${ps.map((x,i)=>`(${i+1}) ${short(x.p.mv)}`).join(', ')}. Tính từng ý một.`:`Ở đây ${me} nghĩ tới ${short(ps[0].p.mv)}.`,{arrows:ps.map((x,i)=>({from:x.p.mv.from,to:x.p.mv.to,color:'b'+i,thin:i>0})),cc:BC[0]});
+  ps.forEach(({l,p,seq},i)=>{const col='b'+i;
+    th(i===0?`Ý ${i+1}: ${short(p.mv)}. Tính thật kỹ xem…`:`Hmm… giờ thử ý ${i+1}: ${short(p.mv)}.`,{arrows:[],view:null,cc:BC[i],sq:p.mv.to});
+    seq.forEach((x,j)=>{const mine=x.mv.color===side;st.push({h:q(plySay(x,j,seq,side,me,them)),view:x.f,lastMv:j?seq[j-1].mv:null,arrows:[{from:x.mv.from,to:x.mv.to,color:mine?col:'op',dash:!mine,n:j+1,ghost:img(x.mv.color,x.mv.piece)}],sq:x.mv.to,cc:mine?BC[i]:COL.op,c:mine?'':'op'});
+      if(j===3&&seq.length>5){const f=seq[j+1].f;{const xm=seq[j].mv;st.push({h:'',view:f,lastMv:xm,arrows:[],skipLog:1})}th(`Tới đây ${matWords(matBal(f,side),me)}. Tính tiếp…`,{cc:BC[i]})}});
+    const end=seq.length?play(seq[seq.length-1].f,uciOf(seq[seq.length-1].mv)).c.fen():fen,mb=matBal(end,side)-matBal(fen,side),ev=evalWords(toWhite(l.cp,side));
+    const tail=mb?` ${cap(me)} ${mb>0?'lời':'lỗ'} ${Math.abs(mb)} điểm quân so với bây giờ.`:'';
+    st.push({h:'',view:end,lastMv:seq.length?seq[seq.length-1].mv:null,arrows:[]});if(i===0)th(`Nhìn trước ${seq.length} nước thì: ${ev}.${tail} Được, ghi nhớ ý này.`,{c:'good',cc:COL.good});
+    else{const d=(ps[0].l.cp-l.cp);th(`Sau ${seq.length} nước: ${ev}.${tail} ${d>=15?`Kém ý 1 khoảng ${pawns(d)} Tốt. Bỏ!`:'Ngang ngửa ý 1, nhưng ý 1 chắc chắn hơn.'}`,{c:d>=15?'bad':'',cc:d>=15?COL.bad:BC[i]})}});
+  const b=ps[0],why=ideas(fen,b.p.mv).out,fin=o.slip?play(fen,o.slip):null;
+  if(fin&&uciOf(fin.mv)!==b.l.uci)st.push({h:q(`Ý 1 tốt nhất… nhưng ${short(fin.mv)} nhìn cũng tự nhiên. Thôi, đi luôn!`)+` <b>Chốt: ${esc(cap(act(fin.mv)))}.</b> <br><small>Máy mức ${LEVELS[S.level].n} giống người nên đã bỏ sót nước tốt nhất. Cơ hội cho bạn!</small>`,arrows:[],view:null,mv:fin.mv,col:'bad',c:'bad',run:o.onFinal});
+  else st.push({h:`<b>Chốt: ${esc(cap(act(b.p.mv)))}!</b>${why.length?' '+q('Vì nó '+why.join(', ')+'.'):''}`,s:`<b>Chốt: ${esc(cap(act(b.p.mv)))}!</b>`,arrows:[],view:null,mv:b.p.mv,col:bot?'op':'good',c:'good',run:o.onFinal});
+  return st}
+async function coach(oppMv){const g=S.gen,fen=S.game.fen();S.busy=true;S.arrows=oppMv?[{from:oppMv.from,to:oppMv.to,color:'op'}]:[];render();thinking();
+  const t0=Date.now();const r=await eng.run({fen,depth:13,multipv:3,onInfo:d=>thinkInfo('Gia sư đang tính',d)});if(!r||g!==S.gen)return;const best=r.lines[0];if(!best){S.busy=false;return}
+  S.coach={fen,cp:best.cp,best:best.uci,lines:r.lines};setEval(toWhite(best.cp,S.user));
+  let tmv=null,nf=null;if(!S.game.in_check()){const parts=fen.split(' ');parts[1]=other(parts[1]);parts[3]='-';nf=parts.join(' ');const t=await eng.run({fen:nf,depth:8});if(g!==S.gen)return;
+    const tl=t&&t.lines[0];if(tl){const p=play(nf,tl.uci);if(p&&(tl.cp+best.cp>=150||tl.mate>0)&&(p.mv.captured||p.mv.san.includes('+')))tmv=p.mv}}
+  await wait(Math.max(0,1100-(Date.now()-t0)));if(g!==S.gen)return;S.busy=false;
+  const steps=[];if(S.fb){steps.push({h:S.fb.h,c:S.fb.c,arrows:oppMv?[{from:oppMv.from,to:oppMv.to,color:'op'}]:[]});S.fb=null}
+  const head=oppMv?`Máy vừa đi: <b>${esc(describe(oppMv))}</b>. Giờ mình nghĩ như kỳ thủ nhé:`:'Đến lượt bạn. Mình nghĩ như kỳ thủ nhé:';
+  const o={who:'Gia sư (phía bạn)',last:oppMv,lastFen:S.prev,threat:tmv,check:S.game.in_check()};
+  if(S.auto)narrate(steps.concat(thinkSteps(fen,r.lines,o)).concat([{h:'Đến lượt bạn: đi theo nước đã chốt, hoặc thử nước khác để xem chuyện gì xảy ra.'}]),[{t:'Nghe lại',f:showHint},{t:'Cây suy nghĩ',f:buildTree}],head);
+  else narrate(steps.concat(thinkSteps(fen,r.lines,o).slice(0,oppMv?3:2)).concat([{h:'<b>Đến lượt bạn nghĩ:</b> nên đi gì? Cần thì bấm "Kỳ thủ tính tiếp".'}]),[{t:'Kỳ thủ tính tiếp',k:'pri',f:showHint},{t:'Cây suy nghĩ',f:buildTree}],head)}
+function showHint(){if(S.mode!=='play'||!S.coach||S.coach.fen!==S.game.fen()||S.busy)return;narrate(thinkSteps(S.coach.fen,S.coach.lines,{who:'Gia sư (phía bạn)'}),[{t:'Nghe lại',f:showHint},{t:'Cây suy nghĩ',f:buildTree}],'Kỳ thủ tính toán thế này:')}
+
+async function onPlayMove(mv,fenBefore){S.prevUser=fenBefore;const g=S.gen;S.busy=true;S.arrows=[];render();clearTree();
+  const c=S.coach&&S.coach.fen===fenBefore?S.coach:null;
+  if(S.game.game_over())return gameOver();
+  const r=await eng.run({fen:S.game.fen(),depth:12});if(!r||g!==S.gen)return;const after=r.lines[0]?-r.lines[0].cp:0;setEval(toWhite(after,S.user));
+  let pause=false;
+  if(c){const drop=winp(c.cp)-winp(after);const u=uciOf(mv);let lab,cls='good';
+    if(u===c.best||drop<=3)lab=u===c.best?'Đúng nước Stockfish chọn!':'Nước rất tốt.';else if(drop<=8)lab='Nước ổn.';else if(drop<=15){lab='Chưa chính xác lắm.';cls='op'}else if(drop<=25){lab='Sai lầm.';cls='bad'}else{lab='Sai lầm nghiêm trọng!';cls='bad'}
+    const i=ideas(fenBefore,mv);S.fb={h:`<b>Nước vừa rồi của bạn:</b> ${esc(short(mv))}. ${lab}${i.out.length?' Nó giúp '+i.out.join('; ')+'.':''}${i.warn.length?' '+i.warn.join(' '):''}`,c:cls};
+    if(drop>15){const bp=play(fenBefore,c.best);pause=true;S.busy=false;S.lock=true;
+      S.arrows=bp?[{from:bp.mv.from,to:bp.mv.to,color:'good'}]:[];
+      const rp=r.lines[0]&&play(S.game.fen(),r.lines[0].uci);if(rp)S.arrows.push({from:rp.mv.from,to:rp.mv.to,color:'bad'});render();
+      say(`Khoan đã! ${lab}`,[S.fb,...(rp?[{h:'<b>Máy sẽ đáp:</b> '+sentence(S.game.fen(),rp.mv)+' (mũi tên đỏ)',c:'bad',mv:rp.mv}]:[]),...(bp?[{h:'<b>Nước tốt hơn lúc nãy:</b> '+sentence(fenBefore,bp.mv)+' (mũi tên xanh trên thế cờ cũ)',c:'good',mv:bp.mv}]:[])],
+        [{t:'Đi lại nước này',k:'pri',f:()=>{S.lock=false;S.fb=null;S.game.undo();const h=S.game.history({verbose:true});S.last=h[h.length-1]||null;renderMoves();coach(null)}},{t:'Cứ tiếp tục',f:()=>{S.lock=false;S.arrows=[];render();engineTurn()}}]);S.fb=null}}
+  if(!pause){await wait(250);if(g===S.gen)engineTurn()}}
+function natural(fen,mv){const no=+fen.split(' ')[5]||1,h=S.game.history({verbose:true}),last=h[h.length-1];let b=0;
+  if(mv.captured){b+=25;if(last&&last.to===mv.to)b+=40}if(mv.san.includes('+'))b+=20;if(castle(mv))b+=25;
+  if(no<=12){if('nb'.includes(mv.piece)&&mv.from[1]===(mv.color==='w'?'1':'8'))b+=20;if(mv.piece==='q'&&no<=8&&!mv.captured)b-=25;
+    if(h.slice(-6).some(x=>x.color===mv.color&&x.to===mv.from)&&!mv.captured)b-=20;if(mv.piece==='k'&&!castle(mv))b-=40}
+  if(mv.piece==='n'&&'ah'.includes(mv.to[0]))b-=15;return b}
+function humanPick(fen,lines,L){const best=lines[0].cp;const cand=lines.map(l=>{const p=play(fen,l.uci);return p&&{uci:l.uci,cp:l.cp,nat:natural(fen,p.mv)}}).filter(Boolean);
+  const pool=Math.random()<L.bp?cand:cand.filter(c=>best-c.cp<=L.max||c===cand[0]);
+  const w=pool.map(c=>Math.exp((Math.max(-3000,c.cp-best)+c.nat*(Math.random()<L.bp?3:1))/L.T));let r=Math.random()*w.reduce((a,b)=>a+b,0);
+  for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return pool[i]}return pool[0]}
+function thinkInfo(t,d){if(S.narr)return;S.callout={h:`<span class="dots">${t}: đã nhìn trước ${d} nước</span>`};drawCallout()}
+async function engineTurn(){const g=S.gen;S.busy=true;status('Máy đang nghĩ…');thinking('Máy đang nghĩ nước đi');const L=LEVELS[S.level];S.prev=S.game.fen();
+  let p;S.slip=null;let A=null;
+  if(S.showThink){A=await eng.run({fen:S.prev,depth:14,multipv:3,onInfo:d=>thinkInfo('Máy đang tính',d)});if(!A||g!==S.gen)return}
+  if(S.human&&S.level<4){const t0=Date.now();const r=await eng.run({fen:S.prev,depth:9,multipv:5});if(!r||g!==S.gen||!r.lines.length)return;
+    const u=humanPick(S.prev,r.lines,L);p=play(S.prev,u.uci);const loss=r.lines[0].cp-u.cp;if(loss>=120)S.slip=loss;
+    const think=700+Math.random()*1600+(S.game.history().length<6?-400:0);await wait(Math.max(0,think-(Date.now()-t0)));if(g!==S.gen)return}
+  else{const r=await eng.run({fen:S.prev,depth:L.depth,movetime:L.movetime,skill:L.skill});if(!r||g!==S.gen)return;p=play(S.prev,r.best&&r.best!=='(none)'?r.best:r.lines[0].uci)}
+  if(!p)return;
+  if(S.showThink&&A&&A.lines.length){const pl=S.game.history({verbose:true}).slice(-1)[0];const ok=await narrate(thinkSteps(S.prev,A.lines,{bot:true,me:'mình',them:'bạn',slip:uciOf(p.mv),last:pl,lastFen:S.prevUser}),[],`<b>Máy (${SIDE[other(S.user)]}) đang suy nghĩ</b>, mình đọc theo dòng suy nghĩ của nó nhé:`);if(g!==S.gen)return;await wait(500);if(g!==S.gen)return;S.arrows=[];render()}
+  await animate(p.mv);if(g!==S.gen)return;S.game.move(p.mv);S.last=p.mv;S.arrows=[];render();renderMoves();status('');
+  if(S.game.game_over())return gameOver(p.mv);await coach(p.mv)}
+function gameOver(mv){S.busy=false;const g=S.game;let t;
+  if(g.in_checkmate()){const winner=other(g.turn());t=winner===S.user?'Chiếu hết! <b>Bạn thắng rồi</b>, chúc mừng!':'Máy đã chiếu hết. Không sao, thua là cách học nhanh nhất. Thử bấm "Đi lại" để xem mình có thể chống đỡ thế nào.';setEval(winner==='w'?100000:-100000)}
+  else{t='Ván cờ hoà'+(g.in_stalemate()?' vì hết nước đi (Vua không bị chiếu nhưng không còn nước hợp lệ)':g.insufficient_material()?' vì không đủ quân để chiếu hết':' theo luật')+'.';setEval(0)}
+  say(t,mv?[{h:'<b>Nước cuối:</b> '+esc(describe(mv)),c:'op'}]:[],[{t:'Ván mới',k:'pri',f:newGame},{t:'Đi lại',f:undoMove}])}
+function undoMove(){if(S.mode!=='play')return;eng.cancelAll();S.gen++;S.busy=false;S.lock=false;S.fb=null;stopPreview(true);
+  const h=S.game.history();if(!h.length)return;S.game.undo();if(S.game.turn()!==S.user)S.game.undo();
+  const hv=S.game.history({verbose:true});S.last=hv[hv.length-1]||null;S.arrows=[];render();renderMoves();clearTree();
+  if(S.game.turn()===S.user)coach(null);else engineTurn()}
+
+/* ---------- Cây suy nghĩ ---------- */
+function clearTree(){S.tree=null;S.treeCo=null;S.tgen++;$('tree').innerHTML='';$('tree').setAttribute('width',10);$('tree').setAttribute('height',10);$('tpath').textContent='';$('cct').innerHTML='';$('legend').hidden=true;status('');
+  $('tsum').textContent='Bấm nút để xem kỳ thủ cân nhắc những nước nào, đối thủ có thể đáp ra sao, và mình đáp lại thế nào. Bấm vào một ô trong cây để bàn cờ diễn lại nhánh đó.'}
+function cct(fen){const ch=new Chess(fen),ms=ch.moves({verbose:true});const G={c:[],x:[],t:[]};
+  for(const m of ms){if(m.san.includes('+'))G.c.push(m);if(m.captured)G.x.push(m);else if(!m.san.includes('+')&&ideas(fen,m).out.some(s=>s.startsWith('dọa')||s.includes('đòn')))G.t.push(m)}
+  const box=$('cct');const lab={c:'Nước chiếu',x:'Nước ăn quân',t:'Nước dọa quân'};
+  box.innerHTML='<span class="status" style="width:100%">Thói quen của kỳ thủ: trước khi tính sâu, soát 3 loại nước mạnh nhất.</span>'+Object.keys(G).map(k=>`<button class="chip" data-k="${k}">${lab[k]}: ${G[k].length}</button>`).join('');
+  box.onclick=e=>{const b=e.target.closest('[data-k]');if(!b||S.previewing)return;S.arrows=G[b.dataset.k].slice(0,6).map(m=>({from:m.from,to:m.to,color:m.color===S.user?'me':'op'}));render()}}
+async function buildTree(){if(S.previewing)stopPreview();if(S.mode==='play'&&S.busy)return;const g=++S.tgen,fen=S.game.fen(),side=S.game.turn();
+  if(S.game.game_over()){$('tsum').textContent='Ván cờ đã kết thúc.';return}
+  const T={fen,side,kids:[]};S.tree=T;cct(fen);$('tpath').textContent='';drawTree(T);$('legend').hidden=false;$('legend').innerHTML=BC.map((c,i)=>`<span><i style="background:${c}"></i>Cách ${i+1} (${BN[i]})</span>`).join('')+'<span><i style="background:repeating-linear-gradient(90deg,#2563eb 0 7px,transparent 7px 11px)"></i>Đối thủ đáp (xanh dương, nét đứt)</span>';
+  $('tsum').innerHTML=`<b>Bước 1:</b> tìm 3 nước đáng cân nhắc nhất cho ${SIDE[side]}…`;
+  const r=await eng.run({fen,depth:12,multipv:3,onInfo:d=>status(`Stockfish đang tính… độ sâu ${d} nước`)});if(!r||g!==S.tgen)return;T.depth=r.depth;
+  for(const l of r.lines){const p=play(fen,l.uci);if(p)T.kids.push({mv:p.mv,fen:p.c.fen(),cp:l.cp,kids:[],over:p.c.game_over()})}
+  drawTree(T);if(!S.previewing){S.arrows=T.kids.map((k,i)=>({from:k.mv.from,to:k.mv.to,color:'b'+i,n:i+1,thin:i>0}));render()}
+  for(const k of T.kids){if(k.over)continue;$('tsum').innerHTML=`<b>Bước 2:</b> nếu ${esc(short(k.mv))}, đối thủ có những cách đáp nào?`;
+    const r2=await eng.run({fen:k.fen,depth:10,multipv:3,onInfo:d=>status(`Đang tính nhánh "${short(k.mv)}"… độ sâu ${d}`)});if(!r2||g!==S.tgen)return;
+    for(const l of r2.lines){const p=play(k.fen,l.uci);if(!p)continue;const n={mv:p.mv,fen:p.c.fen(),cp:-l.cp,kids:[]};
+      if(l.pv[1]){const q=play(n.fen,l.pv[1]);if(q)n.kids.push({mv:q.mv,fen:q.c.fen(),cp:-l.cp,kids:[]})}k.kids.push(n)}
+    k.kids.sort((a,b)=>a.cp-b.cp);drawTree(T)}
+  status(`Xong. Stockfish đã tính sâu tới ${T.depth} nước ở nhánh chính để kiểm chứng.`);
+  const b=T.kids[0];if(!b)return;const rep=b.kids[0],ans=rep&&rep.kids[0];const ib=ideas(fen,b.mv);
+  $('tsum').innerHTML=`Kỳ thủ cân nhắc <b>${T.kids.length} nước</b>. Tốt nhất là <b>${esc(short(b.mv))}</b>${ib.out.length?' ('+ib.out.join('; ')+')':''}.`+(rep?` Cách đáp mạnh nhất của đối thủ là <b>${esc(short(rep.mv))}</b>`+(ans?`, và khi đó ta đáp <b>${esc(short(ans.mv))}</b>.`:'.'):'')+` Tức là tính trước 3 nước (mình, đối thủ, mình), còn máy kiểm chứng sâu tới ${T.depth} nước.`;
+  S.callout=S.treeCo={h:`<b>Cách 1 (tốt nhất):</b> ${esc(short(b.mv))}${ib.out[0]?', '+ib.out[0]:''}`+(rep?`<br>Đối thủ đáp mạnh nhất: ${esc(short(rep.mv))}`+(ans?`, mình đáp ${esc(short(ans.mv))}`:''):''),c:BC[0],sq:b.mv.to};
+  selectPath([0,0,0].slice(0,ans?3:rep?2:1),false)}
+function drawTree(T){const NW=146,NH=34,GX=18,ROW=42,RW=64,TOP=26;const svg=$('tree');const prev=new Set([...svg.querySelectorAll('[data-id]')].map(e=>e.dataset.id));
+  const cx=[0,RW+GX,RW+GX+NW+GX,RW+2*(NW+GX)];let row=0;const nodes=[],edges=[];
+  T.kids.forEach((k,i)=>{const n0=row;const kk=k.kids.length?k.kids:[null];kk.forEach((r,j)=>{if(r){const y=TOP+row*ROW;nodes.push({id:i+'-'+j,n:r,x:cx[2],y,c:'op',p:[i,j]});r.kids.forEach(a=>{nodes.push({id:i+'-'+j+'-0',n:a,x:cx[3],y,c:'me',p:[i,j,0]});edges.push({id:'e'+i+'-'+j+'-0',x1:cx[2]+NW,y1:y,x2:cx[3],y2:y,best:i===0&&j===0})})}row++});
+    const y=TOP+(n0+row-1)/2*ROW;nodes.push({id:''+i,n:k,x:cx[1],y,c:'me',p:[i]});k.kids.forEach((r,j)=>edges.push({id:'e'+i+'-'+j,x1:cx[1]+NW,y1:y,x2:cx[2],y2:TOP+(n0+j)*ROW,best:i===0&&j===0}))});
+  const rootY=T.kids.length?TOP+(row-1)/2*ROW:TOP;T.kids.forEach((k,i)=>{const n=nodes.find(x=>x.id===''+i);edges.push({id:'e'+i,x1:RW,y1:rootY,x2:cx[1],y2:n.y,best:i===0})});
+  const W=cx[3]+NW+6,H=Math.max(TOP+row*ROW,TOP+NH)+4;svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const sd=T.side,hd=[[cx[1],`1 · ${SIDE[sd]} (mình) đi`],[cx[2],`2 · ${SIDE[other(sd)]} đáp`],[cx[3],`3 · ${SIDE[sd]} đáp lại`]];
+  let h=hd.map(([x,t])=>`<text class="hd" x="${x+4}" y="13">${t}</text>`).join('');
+  h+=edges.map(e=>{const mx=(e.x1+e.x2)/2;const len=Math.hypot(e.x2-e.x1,e.y2-e.y1)+40,bc=BC[+e.id[1]]||BC[0];return`<path data-id="${e.id}" class="eg${e.best?' best':''}${prev.has(e.id)?'':' new'}" style="--len:${len};stroke-dasharray:${len};stroke:${bc};opacity:${e.best?1:.6}" d="M${e.x1},${e.y1+NH/2}C${mx},${e.y1+NH/2} ${mx},${e.y2+NH/2} ${e.x2},${e.y2+NH/2}"/>`}).join('');
+  h+=`<g class="nd root" data-id="root"><rect x="0" y="${rootY}" width="${RW}" height="${NH}" rx="10"/><text class="lb" x="${RW/2}" y="${rootY+22}" text-anchor="middle">Bây giờ</text></g>`;
+  h+=nodes.map(o=>{const n=o.n,cp=o.c==='me'||o.c==='op'?n.cp:0,col=Math.abs(cp)<30?'var(--mute)':cp>0?'var(--good)':'var(--bad)';
+    return`<g class="nd ${o.c}${prev.has(o.id)?'':' new'}" data-id="${o.id}" data-p="${o.p.join(',')}" tabindex="0" role="button" aria-label="${esc(describe(n.mv))}"><rect x="${o.x}" y="${o.y}" width="${NW}" height="${NH}" rx="10"${o.c==='me'?` style="stroke:${BC[o.p[0]]}"`:''}/>${o.p.length===1?`<circle cx="${o.x}" cy="${o.y+NH/2}" r="9" fill="${BC[o.p[0]]}"/><text x="${o.x}" y="${o.y+NH/2+4}" text-anchor="middle" fill="#fff" style="font:700 11px sans-serif">${o.p[0]+1}</text>`:''}<image href="${img(n.mv.color,n.mv.piece)}" x="${o.x+5}" y="${o.y+5}" width="24" height="24"/><text class="lb" x="${o.x+32}" y="${o.y+22}"${short(n.mv).length>9?` textLength="${NW-76}" lengthAdjust="spacingAndGlyphs"`:''}>${esc(short(n.mv))}</text><text class="ev" x="${o.x+NW-7}" y="${o.y+22}" text-anchor="end" fill="${col}">${chipEval(cp)}</text></g>`}).join('');
+  svg.innerHTML=h}
+$('tree').addEventListener('click',e=>{const g=e.target.closest('[data-p]');if(g)selectPath(g.dataset.p.split(',').map(Number),true)});
+$('tree').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const g=e.target.closest('[data-p]');if(g){e.preventDefault();selectPath(g.dataset.p.split(',').map(Number),true)}}});
+function pathNodes(p){const T=S.tree;if(!T)return[];const out=[];let cur=T;for(const i of p){cur=cur.kids[i];if(!cur)break;out.push(cur)}return out}
+const pathArrows=(ns,br)=>ns.map((n,i)=>({from:n.mv.from,to:n.mv.to,color:i%2?'op':'b'+br,dash:i%2===1,n:i+1}));
+function treeOverview(){const T=S.tree;if(!T||S.previewing||S.view!==S.game||S.game.fen()!==T.fen)return;
+  const best=pathNodes([0,0,0]);S.arrows=T.kids.slice(1).map((k,i)=>({from:k.mv.from,to:k.mv.to,color:'b'+(i+1),thin:true})).concat(pathArrows(best,0).map((x,i)=>({...x,ghost:img(best[i].mv.color,best[i].mv.piece)})));render()}
+function selectPath(p,run){const T=S.tree,ns=pathNodes(p);if(!ns.length)return;
+  document.querySelectorAll('#tree .nd').forEach(e=>e.classList.toggle('on',p.slice(0,p.length).some((_,k)=>e.dataset.p===p.slice(0,k+1).join(','))));
+  const who=[`Nếu mình (${SIDE[T.side]})`,`Đối thủ có thể đáp`,'Khi đó mình đáp lại'];let fen=T.fen;const lines=ns.map((n,i)=>{const s=`<b>${i+1}. ${who[i]}:</b> ${sentence(fen,n.mv)}.`;fen=n.fen;return s});
+  const last=ns[ns.length-1];lines.push(`<b>Kết quả:</b> ${evalWords(toWhite(last.cp,T.side))}.`);$('tpath').innerHTML=lines.join('<br>');linkify($('tpath'));
+  if(run)preview(ns,p[0]);else if(p[0]===0)treeOverview()}
+async function preview(ns,br){const T=S.tree,g=++S.pgen;if(innerWidth<=900||$('board').getBoundingClientRect().bottom<80)$('board').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'});S.previewing=true;S.sel=null;const c=new Chess(T.fen);S.view=c;S.last=null;S.marks={};
+  S.arrows=pathArrows(ns,br);render();await wait(1500);
+  for(let i=0;i<ns.length;i++){if(g!==S.pgen)return;S.arrows=[pathArrows(ns,br)[i]];{const who=[`Mình (${SIDE[T.side]})`,'Đối thủ đáp','Mình đáp lại'][i];const id=ideas(c.fen(),ns[i].mv).out[0];S.callout={h:`<b>${i+1}. ${who}:</b> ${esc(short(ns[i].mv))}${id?'<br>'+id:''}`,c:COL[i%2?'op':'b'+br]}}render();await wait(1700);if(g!==S.pgen)return;
+    await animate(ns[i].mv);c.move(ns[i].mv);S.last=ns[i].mv;S.arrows=[];render();await wait(450)}
+  if(g===S.pgen){S.arrows=pathArrows(ns,br);S.callout={h:`<b>Kết quả sau ${ns.length} nước:</b> ${esc(evalWords(toWhite(ns[ns.length-1].cp,T.side)))}`,c:'var(--wood)'};render()}}
+S.pgen=0;
+function stopPreview(silent){S.pgen++;if(!S.previewing)return;S.previewing=false;S.callout=S.treeCo||S.sayCo;S.view=S.game;const h=S.game.history({verbose:true});S.last=h[h.length-1]||null;S.arrows=[];render();if(!silent&&S.tree&&S.tree.fen===S.game.fen()){treeOverview();return}
+  if(!silent&&S.mode==='play'&&S.coach&&S.coach.fen===S.game.fen()&&S.auto&&S.sugg&&S.sugg.arrow){S.arrows=[S.sugg.arrow];render()}}
+$('back').onclick=()=>{if(S.view!==S.game&&!S.previewing){S.skip=true;return}stopPreview()};
+$('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;S.speed=+b.dataset.s;$('spd').querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+$('treebtn').onclick=buildTree;
+
+/* ---------- Gia sư AI (Claude, không cần key) ---------- */
+let sample=null;
+(async()=>{for(let i=0;i<20&&!window.claude;i++)await wait(250);try{if(window.claude&&claude.use)sample=await claude.use('sample')}catch(e){}if(sample)$('aibox').hidden=false})();
+$('aibtn').onclick=async()=>{if(!sample)return;const out=$('aitext'),b=$('aibtn');b.disabled=true;out.textContent='Đang hỏi gia sư AI…';
+  try{const ch=S.view,fen=ch.fen(),side=ch.turn();const r=await eng.run({fen,depth:11,multipv:3});
+    const lines=(r&&r.lines||[]).map((l,i)=>{let f=fen;const seq=[];for(const u of l.pv.slice(0,5)){const p=play(f,u);if(!p)break;seq.push(`${SIDE[p.mv.color]}: ${describe(p.mv)}`);f=p.c.fen()}return`${i+1}) ${seq.join(' → ')} (đánh giá cho ${SIDE[side]}: ${chipEval(l.cp)})`}).join('\n');
+    const h=ch.history({verbose:true}),lm=h[h.length-1];
+    const prompt=`Bạn là gia sư cờ vua thân thiện cho người mới học, nói tiếng Việt.
+QUY TẮC: không dùng ký hiệu biên bản (như Nf3, Bxe5, O-O, +, #). Gọi quân bằng tên Tốt, Mã, Tượng, Xe, Hậu, Vua và nói ô cờ, ví dụ "Mã nhảy tới ô f3". Viết 3 đến 5 gạch đầu dòng ngắn, tổng dưới 170 chữ: tình hình hiện tại, đối thủ đang muốn gì, nên đi gì và vì sao, một mẹo tư duy kiểu kiện tướng. Chỉ dựa vào dữ liệu engine dưới đây, không bịa thêm biến.
+Người học cầm quân: ${SIDE[S.user]}. Đến lượt: ${SIDE[side]}.
+FEN: ${fen}
+Bàn cờ (chữ hoa là Trắng):
+${ch.ascii()}
+Nước vừa đi: ${lm?SIDE[lm.color]+': '+describe(lm):'chưa có'}
+Đánh giá Stockfish: ${S.evalCp==null?'chưa có':evalWords(S.evalCp)}
+Các phương án tốt nhất theo Stockfish:
+${lines||'không có'}`;
+    const res=await sample(prompt,{onText:({text})=>{out.textContent=text}});out.textContent=res.text}
+  catch(e){out.textContent=e&&e.code==='rate_limited'?'Gia sư AI đang bận, bạn thử lại sau ít phút nhé.':e&&e.code==='not_granted'?'Bạn chưa cho phép dùng gia sư AI. Lời giải thích soạn sẵn vẫn dùng bình thường.':'Không hỏi được gia sư AI lúc này.'}
+  b.disabled=false};
+
+/* ---------- Chuyển chế độ ---------- */
+function setMode(m){S.mode=m;document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  if(m==='lesson')startLesson(S.lesson);else{setupPlay();playCtrl();newGame()}}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-m]');if(b&&b.dataset.m!==S.mode)setMode(b.dataset.m)};
+eng.ready.then(ok=>{if(!ok){$('evtxt').textContent='Không khởi động được Stockfish trên trình duyệt này.';return}if(S.evalCp==null)refreshEval()});
+startLesson(0);
+}
+</script>
+</body>
+</html>
