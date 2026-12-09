@@ -545,7 +545,7 @@ async function narrate(steps,acts=[],head=''){const g=++S.ngen;S.skip=false;S.pa
     if(st.h){S.callout={h:badge+(st.s||st.h||''),sq:st.sq||(st.mv&&st.mv.to),c:st.mv?COL[st.col||'me']:st.cc};coOff=false}render();
     if(!st.h){await nwait(250,g);continue}
     S.narr.canBack=false;for(let t=i-1;t>=minI;t--)if(steps[t].h){S.narr.canBack=true;break}
-    nbar();await nwait(i<steps.length-1?Math.min(12000,Math.max(3000,plain(st.s||st.h).length*75))*S.speed:0,g,true);
+    nbar();await nwait(i<steps.length-1?Math.min(12000,Math.max(3000,plain(st.s||st.h).length*75))*S.speed:0,g,i<steps.length-1);
     if(g!==S.ngen)return false;
     if(S.back){S.back=false;let t=i-1;while(t>=minI&&!steps[t].h)t--;if(t<minI)continue;
       const sn=snap[t];S.arrows=sn.arrows;S.view=sn.view?new Chess(sn.view):S.game;S.last=sn.last;k=sn.k;S.callout=sn.co;const P=$('pts');while(P.children.length>sn.li)P.lastChild.remove();i=t-1}}
